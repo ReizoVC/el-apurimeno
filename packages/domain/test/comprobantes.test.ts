@@ -50,6 +50,13 @@ function venta() {
 }
 
 describe("Comprobante impreso (RN-38, RN-39, RF-44, RF-55)", () => {
+  it("con habitación (alquiler o venta asociada): una línea en negrita debajo del número de ticket", () => {
+    const lineas = componerLineasComprobante(venta(), { ...opciones, habitacion: "205" });
+    const i = lineas.findIndex((l) => l.texto.startsWith("Ticket 123"));
+    expect(lineas[i + 1]).toEqual({ texto: "Habitación 205", estilo: "negrita" });
+    expect(componerComprobante(venta(), opciones).join("\n")).not.toContain("Habitación");
+  });
+
   it("80 mm: 48 columnas, con negocio, número interno, fecha en Lima, líneas, total, pago y vuelto", () => {
     const texto = componerComprobante(venta(), opciones);
     expect(texto.every((l) => l.length <= 48)).toBe(true);

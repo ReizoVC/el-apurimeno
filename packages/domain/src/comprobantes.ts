@@ -75,6 +75,11 @@ export interface OpcionesComprobante {
    * confunda con uno real. Por defecto, no.
    */
   esCapacitacion?: boolean;
+  /**
+   * Número de la habitación del ticket: la del alquiler (ingreso u hora adicional) o la de una venta asociada a una
+   * habitación (RN-24). Sale debajo del número de ticket. null o sin dar: el ticket no tiene habitación.
+   */
+  habitacion?: string | null;
 }
 
 /**
@@ -129,6 +134,8 @@ export function componerLineasComprobante(
       ancho,
     ),
   );
+  if (opciones.habitacion != null)
+    agregar(envolver(`Habitación ${opciones.habitacion}`, ancho), "negrita");
   agregar([separador]);
 
   for (const linea of ticket.lineas) {

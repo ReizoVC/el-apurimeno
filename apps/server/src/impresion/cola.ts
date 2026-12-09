@@ -2,6 +2,7 @@ import type { CausaFallaImpresora, EstadoImpresora } from "@apurimeno/contracts"
 import { componerLineasComprobante } from "@apurimeno/domain";
 import type { PrismaClient, Transaccion } from "../db.js";
 import { INCLUIR_TICKET, aConfiguracion, aMetodoPago, aTicket } from "../mapeo.js";
+import { habitacionDelTicket } from "../servicios/comprobantes.js";
 import { causaDeError } from "./estado.js";
 import { comandosComprobante, OPCIONES_ESCPOS_POR_DEFECTO, PUNTOS_POR_LINEA, type OpcionesEscPos } from "./escpos.js";
 import { conReintentos, ESPERAS_REINTENTO_CONEXION_MS, type TransporteImpresora } from "./transporte.js";
@@ -98,6 +99,7 @@ export function crearColaImpresion(o: OpcionesCola): ColaImpresion {
       metodosPago,
       esCopia: trabajo.esCopia,
       esCapacitacion: o.esCapacitacion === true,
+      habitacion: await habitacionDelTicket(o.prisma, trabajo.ticketId),
     });
     let logo = opcionesEscPos.logo ?? null;
     if (logo !== null && logo.ancho > PUNTOS_POR_LINEA[impresora.anchoPapelMm]) {

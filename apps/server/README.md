@@ -538,8 +538,12 @@ solo vuelve a enviar comprobantes ya encolados. No se audita, igual que los rein
 - Dos hojas de diagnóstico mostraron que el primer avance en puntos (`ESC J n`) después de la imagen no mueve el
   papel: el nombre salía encima del borde del logotipo y con la negrita poco visible. `ESC d 1`, dos saltos de
   línea o dos `ESC J` sí dejan el espacio. Ahora va `ESC d 1`. `ESC E` (negrita) sí se nota en una línea aparte.
-- **Falta:** la página de prueba con ese espacio (que el nombre salga separado y en negrita) y un comprobante real
-  de la instancia de capacitación. Los pasos 4 y 5 de abajo siguen pendientes.
+- Con `ESC d 1` la página de prueba salió bien: el nombre separado del logotipo y en negrita. Los comprobantes de
+  la instancia de capacitación también salieron bien en papel.
+- **Habitación en el comprobante:** debajo del número de ticket, en negrita, "Habitación 205" si el ticket tiene
+  habitación: la del alquiler (ingreso u hora adicional) o la de una venta asociada (RN-24). El nombre del cliente
+  nunca se imprime (RN-38).
+- Los pasos 4 y 5 de abajo siguen pendientes.
 
 **Para probar con la impresora conectada:**
 1. `pnpm buscar-impresora` y, con el valor sugerido en `apps/server/.env`, `pnpm enviar-impresora --estado`: debe

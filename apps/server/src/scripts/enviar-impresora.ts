@@ -20,8 +20,17 @@ if (destino === null) {
   process.exit(1);
 }
 const transporte = transporteDesdeDestino(destino);
+// Al comprobar, "sin respuesta" no es "lista": en el local, un adaptador USB-serie que no era la impresora salía
+// "lista para imprimir" porque nadie contestaba el estado.
+const MENSAJE_COMPROBACION = {
+  contesta: "lista para imprimir (contestó el estado).",
+  "sin respuesta":
+    "se abrió, pero nadie contestó el estado. O ese dispositivo no es la impresora, o no tiene canal de vuelta " +
+    "(imprime igual, sin avisos de papel ni tapa). Confirmar con la página de prueba.",
+  "no aplica": "lista (este destino no informa el estado de la impresora).",
+} as const;
 try {
-  if (soloEstado) await transporte.comprobar();
+  if (soloEstado) console.log(`${transporte.descripcion}: ${MENSAJE_COMPROBACION[await transporte.comprobar()]}`);
   else {
     const bytes = readFileSync(archivo ?? "");
     await conReintentos(
@@ -31,7 +40,7 @@ try {
       (err, espera) => console.error(`Sin conexión (${err instanceof Error ? err.message : String(err)}); nuevo intento en ${espera / 1000} s…`),
     );
   }
-  console.log(soloEstado ? `${transporte.descripcion}: lista para imprimir.` : `Enviado a ${transporte.descripcion}.`);
+  if (!soloEstado) console.log(`Enviado a ${transporte.descripcion}.`);
 } catch (err) {
   console.error(`${transporte.descripcion}: ${MENSAJE_FALLA_IMPRESORA[causaDeError(err)]}`);
   console.error(`Detalle: ${err instanceof Error ? err.message : String(err)}`);

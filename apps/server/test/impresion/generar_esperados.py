@@ -71,6 +71,12 @@ def png_a_raster(ruta: pathlib.Path) -> tuple[int, list[bytes]]:
     return (ancho + 7) // 8, filas
 
 
+def centrar(fila: bytes, ancho: int, ancho_papel: int) -> bytes:
+    """La fila (de `ancho` puntos) en el centro de una de `ancho_papel` puntos, con blanco a los lados."""
+    derecha = ancho_papel - ancho - (ancho_papel - ancho) // 2
+    return (int.from_bytes(fila, "big") << derecha).to_bytes(ancho_papel // 8, "big")
+
+
 def comprobante(caso: dict) -> list[tuple[str, bytes]]:
     pagina = caso["paginaCodigos"]
     partes = [
@@ -80,11 +86,12 @@ def comprobante(caso: dict) -> list[tuple[str, bytes]]:
     ]
     if "logo" in caso:
         x, filas = png_a_raster(RECURSOS / caso["logo"])
+        # Centrado dentro de la imagen, al ancho de 80 mm (576 puntos = 72 bytes): la RED-E803 no aplica ESC a a
+        # GS v 0. El logotipo de los casos mide un número entero de bytes (224 puntos), sin relleno en la fila.
+        filas, x = [centrar(fila, x * 8, 576) for fila in filas], 72
         y = len(filas)
-        partes.append(("ESC a 1 (centrar)", b"\x1b\x61\x01"))
         partes.append((f"GS v 0: {x} bytes por fila, {y} filas", bytes([0x1D, 0x76, 0x30, 0, x & 0xFF, x >> 8, y & 0xFF, y >> 8])))
         partes += [(f"fila {n}", fila) for n, fila in enumerate(filas)]
-        partes.append(("ESC a 0", b"\x1b\x61\x00"))
         partes.append(("ESC J 8 (1 mm)", b"\x1b\x4a\x08"))
     for linea in caso["lineas"]:
         estilo, contenido = linea["estilo"], linea["texto"]

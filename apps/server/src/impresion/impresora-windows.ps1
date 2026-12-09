@@ -38,17 +38,27 @@ $PLAZO_RESPUESTA_ESTADO = 500
 $PLAZO_ESCRITURA = 20000
 
 # Interfaz de dispositivo de las impresoras USB (GUID_DEVINTERFACE_USBPRINT).
-$GUID_USBPRINT = '{28d78fad-5a12-11d1-ae5b-0000f81e2d61}'
+# Comprobado el 09/12/2026 con la RED-E803 en el PC del local: es la clave que Windows crea en DeviceClasses.
+$GUID_USBPRINT = '{28d78fad-5a12-11d1-ae5b-0000f803a8c2}'
 
 # Rutas de las impresoras USB conectadas ahora, sin SetupAPI: Windows registra cada interfaz en DeviceClasses, y
-# "Linked = 1" indica que el dispositivo está presente.
+# "Linked = 1" indica que el dispositivo está presente. Si "Linked" no se puede leer (una sesión sin elevar lo vio
+# vacío), se pregunta a Plug and Play si el dispositivo está conectado.
 function Buscar-Usb {
   $clave = "HKLM:\SYSTEM\CurrentControlSet\Control\DeviceClasses\$GUID_USBPRINT"
   if (-not (Test-Path $clave)) { return @() }
   $rutas = @()
   foreach ($sub in Get-ChildItem $clave) {
     $control = Join-Path $sub.PSPath '#\Control'
-    if ((Test-Path $control) -and ((Get-ItemProperty $control -ErrorAction SilentlyContinue).Linked -eq 1)) {
+    $linked = if (Test-Path $control) { (Get-ItemProperty $control -ErrorAction SilentlyContinue).Linked } else { $null }
+    $presente = $linked -eq 1
+    if ($null -eq $linked) {
+      # "##?#USB#VID_0456&PID_0808#5&2cdbcaf7&0&3#{guid}" -> instancia "USB\VID_0456&PID_0808\5&2cdbcaf7&0&3".
+      $partes = $sub.PSChildName.Substring(4).Split('#')
+      $instancia = $partes[0..($partes.Count - 2)] -join '\'
+      $presente = $null -ne (Get-PnpDevice -InstanceId $instancia -PresentOnly -ErrorAction SilentlyContinue)
+    }
+    if ($presente) {
       # "##?#USB#VID_...#{guid}" es la ruta "\\?\USB#VID_...#{guid}" con otro prefijo.
       $rutas += '\\?\' + $sub.PSChildName.Substring(4)
     }

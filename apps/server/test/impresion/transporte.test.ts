@@ -155,10 +155,18 @@ describe("Transporte con estado sobre una impresora simulada (salida a archivo)"
   it("lista: revisa el estado y escribe los bytes; comprobar no escribe nada", async () => {
     const archivo = nuevoArchivo();
     const t = transporteConEstado("simulada", () => conexionSimulada(archivo, () => RESPUESTAS_TIPICAS.lista));
-    await t.comprobar();
+    expect(await t.comprobar()).toBe("contesta");
     expect(existsSync(archivo)).toBe(false);
     await t.enviar(Uint8Array.from([0x1b, 0x40, 0x41, 0x0a]));
     expect(readFileSync(archivo).toString("hex")).toBe("1b40410a");
+  });
+
+  it("sin canal de vuelta: comprobar dice 'sin respuesta' (no 'lista'), y enviar imprime igual", async () => {
+    const archivo = nuevoArchivo();
+    const t = transporteConEstado("simulada", () => conexionSimulada(archivo, () => null));
+    expect(await t.comprobar()).toBe("sin respuesta");
+    await t.enviar(Uint8Array.from([0x41]));
+    expect(readFileSync(archivo).toString("hex")).toBe("41");
   });
 
   it.each([

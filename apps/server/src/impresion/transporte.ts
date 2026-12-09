@@ -19,8 +19,16 @@ import {
 export interface TransporteImpresora {
   readonly descripcion: string;
   enviar(bytes: Uint8Array): Promise<void>;
-  comprobar(): Promise<void>;
+  comprobar(): Promise<RespuestaComprobacion>;
 }
+
+/**
+ * Qué se supo al comprobar sin problemas: `contesta`, la impresora respondió el estado (DLE EOT); `sin respuesta`,
+ * se abrió pero nadie contestó: o no tiene canal de vuelta (imprime igual, sin avisos de papel ni tapa) o ese
+ * dispositivo no es la impresora (pasó con un adaptador USB-serie en el local); `no aplica`, el destino no lee el
+ * estado (un archivo) o lo informa la cola de Windows.
+ */
+export type RespuestaComprobacion = "contesta" | "sin respuesta" | "no aplica";
 
 /**
  * Escribe los bytes al final de un archivo o dispositivo. En Linux, una impresora USB aparece como
@@ -31,7 +39,7 @@ export function transporteArchivo(ruta: string): TransporteImpresora {
   return {
     descripcion: `archivo ${ruta}`,
     enviar: (bytes) => appendFile(ruta, bytes),
-    comprobar: () => Promise.resolve(),
+    comprobar: () => Promise.resolve("no aplica" as const),
   };
 }
 
@@ -62,7 +70,7 @@ const mensajeDe = (error: unknown) => (error instanceof Error ? error.message : 
  * a mitad del comprobante, la impresora lo termina sola al cambiar el rollo, y reintentarlo lo imprimiría dos veces.
  */
 export function transporteConEstado(descripcion: string, conectar: () => ConexionImpresora): TransporteImpresora {
-  const abrirYRevisar = async (): Promise<ConexionImpresora> => {
+  const abrirYRevisar = async (): Promise<{ conexion: ConexionImpresora; informe: InformeApertura }> => {
     const conexion = conectar();
     let informe: InformeApertura;
     try {
@@ -76,13 +84,18 @@ export function transporteConEstado(descripcion: string, conectar: () => Conexio
       conexion.cerrar();
       throw new FallaImpresora(causa, `${descripcion} informa ${causa}: ${JSON.stringify(informe)}`);
     }
-    return conexion;
+    return { conexion, informe };
   };
   return {
     descripcion,
-    comprobar: async () => (await abrirYRevisar()).cerrar(),
+    async comprobar() {
+      const { conexion, informe } = await abrirYRevisar();
+      conexion.cerrar();
+      if (informe.tipo === "cola") return "no aplica";
+      return informe.estado === null ? "sin respuesta" : "contesta";
+    },
     async enviar(bytes) {
-      const conexion = await abrirYRevisar();
+      const { conexion } = await abrirYRevisar();
       try {
         await conexion.enviar(bytes);
       } catch (error) {

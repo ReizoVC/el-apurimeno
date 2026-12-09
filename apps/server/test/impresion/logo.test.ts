@@ -125,7 +125,7 @@ describe("Vista previa: lo que imprimiría la impresora, a partir de los bytes",
     expect([imagen.imagen.ancho, imagen.imagen.alto, imagen.centrada]).toEqual([576, 195, false]);
     expect(Buffer.from(imagen.imagen.datos).equals(Buffer.from(centrarEnAncho(logo, 576).datos))).toBe(true);
     expect([esNegro(imagen.imagen, 176 + 105, 0), esNegro(imagen.imagen, 105, 0)]).toEqual([true, false]);
-    expect(avance).toEqual({ tipo: "avance", puntos: 8 });
+    expect(avance).toEqual({ tipo: "texto", texto: "", negrita: false, dobleAlto: false });
     expect(nombre).toEqual({ tipo: "texto", texto: "                  El Apurimeño", negrita: true, dobleAlto: false });
     expect(copia).toEqual({ tipo: "texto", texto: "*** COPIA ***", negrita: true, dobleAlto: true });
     expect(linea).toEqual({ tipo: "texto", texto: "Habitación 205", negrita: false, dobleAlto: false });

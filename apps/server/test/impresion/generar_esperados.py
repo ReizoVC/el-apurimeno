@@ -92,7 +92,7 @@ def comprobante(caso: dict) -> list[tuple[str, bytes]]:
         y = len(filas)
         partes.append((f"GS v 0: {x} bytes por fila, {y} filas", bytes([0x1D, 0x76, 0x30, 0, x & 0xFF, x >> 8, y & 0xFF, y >> 8])))
         partes += [(f"fila {n}", fila) for n, fila in enumerate(filas)]
-        partes.append(("ESC J 8 (1 mm)", b"\x1b\x4a\x08"))
+        partes.append(("ESC d 1 (una línea)", b"\x1b\x64\x01"))
     for linea in caso["lineas"]:
         estilo, contenido = linea["estilo"], linea["texto"]
         b = b""

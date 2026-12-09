@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { comandosComprobante, OPCIONES_ESCPOS_POR_DEFECTO } from "../../src/impresion/escpos.js";
-import { escribirPng, esNegro, imagenVacia, leerPngMonocromo, pintarNegro } from "../../src/impresion/imagen.js";
+import { centrarEnAncho, escribirPng, esNegro, imagenVacia, leerPngMonocromo, pintarNegro } from "../../src/impresion/imagen.js";
 import { cargarLogo, LOGO_POR_DEFECTO } from "../../src/impresion/logo.js";
 import { interpretarEscPos, vistaHtml } from "../../src/impresion/vista.js";
 
@@ -120,10 +120,11 @@ describe("Vista previa: lo que imprimiría la impresora, a partir de los bytes",
 
   it("el logotipo sale completo y centrado, y el nombre justo debajo, en negrita", () => {
     const [imagen, avance, nombre, copia, linea] = interpretarEscPos(bytes);
-    expect(imagen?.tipo === "imagen" && imagen.centrada).toBe(true);
     if (imagen?.tipo !== "imagen") throw new Error("falta la imagen");
-    expect([imagen.imagen.ancho, imagen.imagen.alto]).toEqual([224, 195]);
-    expect(Buffer.from(imagen.imagen.datos).equals(Buffer.from(logo.datos))).toBe(true);
+    // Centrado dentro de la imagen, que ocupa los 576 puntos del papel: la RED-E803 no aplica ESC a a GS v 0.
+    expect([imagen.imagen.ancho, imagen.imagen.alto, imagen.centrada]).toEqual([576, 195, false]);
+    expect(Buffer.from(imagen.imagen.datos).equals(Buffer.from(centrarEnAncho(logo, 576).datos))).toBe(true);
+    expect([esNegro(imagen.imagen, 176 + 105, 0), esNegro(imagen.imagen, 105, 0)]).toEqual([true, false]);
     expect(avance).toEqual({ tipo: "avance", puntos: 8 });
     expect(nombre).toEqual({ tipo: "texto", texto: "                  El Apurimeño", negrita: true, dobleAlto: false });
     expect(copia).toEqual({ tipo: "texto", texto: "*** COPIA ***", negrita: true, dobleAlto: true });
@@ -133,7 +134,7 @@ describe("Vista previa: lo que imprimiría la impresora, a partir de los bytes",
 
   it("la página HTML lleva la imagen a escala real (1 punto = 1 px) y el texto", () => {
     const html = vistaHtml(interpretarEscPos(bytes), "prueba");
-    expect(html).toContain('width="224" height="195" src="data:image/png;base64,');
+    expect(html).toContain('width="576" height="195" src="data:image/png;base64,');
     expect(html).toContain("El Apurimeño");
     expect(html).toContain("width: 576px");
   });

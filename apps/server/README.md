@@ -431,12 +431,15 @@ tamaño doble y una regla de 48 columnas), que `GS V 1` corte, y cuántas línea
   el registro: `impresion/configuracion.ts` lo guarda y `GET /impresora/estado` lo devuelve (`problemaConfiguracion`,
   `problemaLogo`), el Dashboard lo muestra en la Vista general con el motivo, y el POS le avisa al cajero que no
   se imprimen comprobantes si la impresora quedó sin configurar.
-- Bytes: `ESC a 1` (centrar), `GS v 0` (imagen de un bit: 28 bytes por fila, 195 filas, 5460 bytes), `ESC a 0`,
-  `ESC J 8` (1 mm de separación) y el nombre del negocio de la configuración, en negrita y fuente A. El nombre es
+- Bytes: `GS v 0` (imagen de un bit del ancho del papel: 72 bytes por fila en 80 mm, 195 filas, 14 040 bytes, con
+  el logotipo centrado dentro y blanco a los lados), `ESC J 8` (1 mm de separación) y el nombre del negocio de la configuración, en negrita y fuente A. El nombre es
   texto de la impresora, no parte de la imagen.
 - **`GS v 0` con cada comprobante**, no una imagen guardada en la impresora: `ESC @` borra las descargadas con
-  `GS *`, y guardarla en la memoria no volátil (`FS q`, `GS ( L`) gasta ciclos de escritura. Son 5,5 KB más por
+  `GS *`, y guardarla en la memoria no volátil (`FS q`, `GS ( L`) gasta ciclos de escritura. Son 14 KB más por
   comprobante, nada para USB o Bluetooth.
+- **El centrado va dentro de la imagen**, no con `ESC a 1`: en la prueba del 09/12/2026 en el local, la RED-E803
+  centró el texto con espacios pero imprimió el logotipo pegado a la izquierda, porque no aplica la alineación a
+  `GS v 0`. Una imagen del ancho del papel sale igual en cualquier impresora (`centrarEnAncho`, en `imagen.ts`).
 - En papel de 58 mm (384 puntos) el logotipo también cabe; uno más ancho que el papel se omite y el comprobante sale
   igual, con un aviso en el registro.
 - `GET /impresora/logo` devuelve el logotipo cargado (PNG de un punto por píxel, en base64), o null si el servidor
@@ -519,10 +522,24 @@ solo vuelve a enviar comprobantes ya encolados. No se audita, igual que los rein
 - Cada cobro nuevo intenta imprimir de inmediato aunque haya un problema anterior: así se nota enseguida que se
   resolvió.
 
-**Para probar con la impresora conectada** (el día de la prueba en el local; nada de esto se probó todavía con la
-RED-E803):
+**Primera prueba en el local (09/12/2026)**, con un script aparte que escribió los bytes por USB directo:
+- La RED-E803 del local es **USB directa** ("USB POS Printer", `VID_0456&PID_0808`). El `COM3` que aparece en ese
+  PC es un adaptador USB-serie (CH340) de otro aparato: `--estado` lo daba por "lista para imprimir" porque nadie
+  contestaba, y lo enviado ahí no se imprimía. Desde entonces `--estado` dice "sin respuesta" cuando el dispositivo
+  se abre pero no contesta `DLE EOT`, en vez de "lista".
+- `usb` no encontraba la impresora: el GUID de la interfaz `usbprint` en `impresora-windows.ps1` estaba mal escrito
+  (`…0000f81e2d61`); el correcto, el que Windows tiene en `DeviceClasses` en ese PC, es
+  `{28d78fad-5a12-11d1-ae5b-0000f803a8c2}`.
+- En papel salieron bien: PC850 (tildes y "ñ"), negrita, tamaño doble, la regla de 48 columnas y el corte
+  (`GS V 1`). El logotipo salió a la izquierda (ver "Logotipo").
+- **Falta confirmar con el servidor** (después de instalar esta versión): `IMPRESORA_DISPOSITIVO="usb"`,
+  `pnpm buscar-impresora` la lista, `--estado` (si contesta `DLE EOT` por USB), la página de prueba con el logotipo
+  centrado y un comprobante real de la instancia de capacitación. Los pasos 4 y 5 de abajo siguen pendientes.
+
+**Para probar con la impresora conectada:**
 1. `pnpm buscar-impresora` y, con el valor sugerido en `apps/server/.env`, `pnpm enviar-impresora --estado`: debe
-   decir "lista para imprimir". Con la tapa abierta, sin papel y apagada, debe dar cada mensaje del cuadro.
+   decir "lista para imprimir (contestó el estado)". Si dice "sin respuesta", confirmar con la página de prueba que
+   ese dispositivo es la impresora. Con la tapa abierta, sin papel y apagada, debe dar cada mensaje del cuadro.
 2. `pnpm prueba-impresora prueba.bin && pnpm enviar-impresora prueba.bin`: el logotipo completo, centrado y nítido,
    el nombre debajo, la página de códigos con tildes correctas, el tamaño doble, la regla de 48 columnas y el corte.
 3. Probar por USB y por Bluetooth: cuál transporte (COM, `usb`, `windows:`) funciona con cada uno, si contesta

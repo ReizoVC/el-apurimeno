@@ -24,6 +24,20 @@ export function esNegro(imagen: ImagenMonocromo, x: number, y: number): boolean 
   return (byte & (0x80 >> (x & 7))) !== 0;
 }
 
+/**
+ * La imagen en el centro de otra de `ancho` puntos, con blanco a los lados. Para impresoras que no aplican la
+ * alineación (`ESC a`) a las imágenes, como la RED-E803. Si no es más angosta, se devuelve tal cual.
+ */
+export function centrarEnAncho(imagen: ImagenMonocromo, ancho: number): ImagenMonocromo {
+  if (imagen.ancho >= ancho) return imagen;
+  const centrada = imagenVacia(ancho, imagen.alto);
+  const izquierda = Math.floor((ancho - imagen.ancho) / 2);
+  for (let y = 0; y < imagen.alto; y++) {
+    for (let x = 0; x < imagen.ancho; x++) if (esNegro(imagen, x, y)) pintarNegro(centrada, izquierda + x, y);
+  }
+  return centrada;
+}
+
 export function pintarNegro(imagen: ImagenMonocromo, x: number, y: number): void {
   const i = y * imagen.bytesPorFila + (x >> 3);
   imagen.datos[i] = (imagen.datos[i] ?? 0) | (0x80 >> (x & 7));

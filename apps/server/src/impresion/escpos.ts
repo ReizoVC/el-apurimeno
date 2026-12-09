@@ -1,5 +1,5 @@
 import type { LineaComprobante } from "@apurimeno/domain";
-import type { ImagenMonocromo } from "./imagen.js";
+import { centrarEnAncho, type ImagenMonocromo } from "./imagen.js";
 
 // Comandos ESC/POS del comprobante para la REDPOS RED-E803 (80 mm, ESC/POS; Planos ADR-05). Funciones puras:
 // reciben las líneas que compone el dominio (y el logotipo) y devuelven los bytes exactos a enviar. El envío
@@ -141,6 +141,8 @@ export interface OpcionesEscPos {
    * en el ancho del papel (`PUNTOS_POR_LINEA`); la cola lo omite si no cabe.
    */
   logo?: ImagenMonocromo | null;
+  /** Ancho del papel en puntos (`PUNTOS_POR_LINEA`), para centrar el logotipo. Por defecto, 80 mm. */
+  anchoPuntos?: number;
 }
 
 export const OPCIONES_ESCPOS_POR_DEFECTO: OpcionesEscPos = { paginaCodigos: "PC850", lineasAntesDelCorte: 4, logo: null };
@@ -161,7 +163,7 @@ export function comandosComprobante(
   ];
   const logo = opciones.logo ?? null;
   if (logo !== null) {
-    for (const b of comandosLogo(logo)) bytes.push(b);
+    for (const b of comandosLogo(logo, opciones.anchoPuntos)) bytes.push(b);
   }
   for (const { texto, estilo } of lineas) {
     if (estilo !== "normal") bytes.push(...COMANDO.negrita(true));
@@ -175,7 +177,11 @@ export function comandosComprobante(
   return Uint8Array.from(bytes);
 }
 
-/** Logotipo centrado y la separación hasta el texto; la alineación vuelve a la izquierda para las líneas. */
-export function comandosLogo(logo: ImagenMonocromo): number[] {
-  return [...COMANDO.alinear(1), ...COMANDO.imagenRaster(logo), ...COMANDO.alinear(0), ...COMANDO.avanzarPuntos(ESPACIO_BAJO_LOGO)];
+/**
+ * Logotipo centrado y la separación hasta el texto. El centrado va dentro de la imagen, que ocupa todo el ancho del
+ * papel: la RED-E803 imprimió el logotipo a la izquierda con `ESC a 1` (prueba del 09/12/2026, en el local), porque
+ * no aplica la alineación a `GS v 0`. Así sale igual en cualquier impresora, la aplique o no.
+ */
+export function comandosLogo(logo: ImagenMonocromo, anchoPuntos: number = PUNTOS_POR_LINEA[80]): number[] {
+  return [...COMANDO.imagenRaster(centrarEnAncho(logo, anchoPuntos)), ...COMANDO.avanzarPuntos(ESPACIO_BAJO_LOGO)];
 }

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { construirApp, type OpcionesApp } from "../../src/app.js";
 import { comandosComprobante } from "../../src/impresion/escpos.js";
 import { RESPUESTAS_TIPICAS } from "../../src/impresion/estado.js";
-import { leerPngMonocromo } from "../../src/impresion/imagen.js";
+import { centrarEnAncho, leerPngMonocromo } from "../../src/impresion/imagen.js";
 import { cargarLogo } from "../../src/impresion/logo.js";
 import {
   conexionSimulada,
@@ -114,7 +114,7 @@ describe("Impresión en cada cobro (ADR-05, RF-56)", () => {
   });
 
   it("si la impresora falla, el cobro queda firme y el trabajo en ERROR (RF-56)", async () => {
-    await levantar({ descripcion: "impresora apagada", enviar: () => Promise.reject(new Error("sin papel")), comprobar: () => Promise.resolve() });
+    await levantar({ descripcion: "impresora apagada", enviar: () => Promise.reject(new Error("sin papel")), comprobar: () => Promise.resolve("no aplica" as const) });
     const r = await ingreso("clave-imp-5");
     expect(r.statusCode).toBe(201);
     const { ticket, habitacion } = RegistrarIngresoRespuestaSchema.parse(r.json());
@@ -319,16 +319,18 @@ describe("Estados de la impresora: el cajero ve la causa, el cobro sigue firme (
 describe("Logotipo en el comprobante impreso", () => {
   it("cada comprobante empieza con el logotipo centrado y el nombre del negocio debajo, en fuente A", async () => {
     const logo = cargarLogo(undefined);
+    if (logo === null) throw new Error("falta el logotipo por defecto");
     await levantar(transporteArchivo(archivo), { logo });
     const { ticket } = RegistrarIngresoRespuestaSchema.parse((await ingreso("clave-logo-1")).json());
     await app.colaImpresion();
     const bytes = readFileSync(archivo);
-    // ESC @, ESC t 2, ESC M 0, ESC a 1, GS v 0 0 (28 bytes por fila) (195 filas), 5460 bytes de imagen, ESC a 0, ESC J 8.
-    expect(bytes.subarray(0, 19).toString("hex")).toBe("1b401b74021b4d001b61011d7630001c00c300");
-    expect(bytes.subarray(19, 19 + 5460).equals(Buffer.from(logo?.datos ?? []))).toBe(true);
-    expect(bytes.subarray(19 + 5460, 19 + 5460 + 6).toString("hex")).toBe("1b61001b4a08");
+    // ESC @, ESC t 2, ESC M 0, GS v 0 0 (72 bytes por fila: los 576 puntos del papel de 80 mm) (195 filas), 14040
+    // bytes de imagen con el logotipo centrado dentro (la RED-E803 no aplica ESC a a las imágenes), ESC J 8.
+    expect(bytes.subarray(0, 16).toString("hex")).toBe("1b401b74021b4d001d7630004800c300");
+    expect(bytes.subarray(16, 16 + 14040).equals(Buffer.from(centrarEnAncho(logo, 576).datos))).toBe(true);
+    expect(bytes.subarray(16 + 14040, 16 + 14040 + 3).toString("hex")).toBe("1b4a08");
     // El nombre de la semilla, centrado en 48 columnas, en negrita ("ñ" = A4 en PC850).
-    const nombre = bytes.subarray(19 + 5466, bytes.indexOf(0x0a, 19 + 5466) + 1);
+    const nombre = bytes.subarray(16 + 14043, bytes.indexOf(0x0a, 16 + 14043) + 1);
     expect(nombre.toString("latin1")).toBe(`\x1bE\x01${" ".repeat(18)}El Apurime\xa4o\x1bE\x00\n`);
     expect(await trabajos(ticket.id)).toMatchObject([{ estado: "IMPRESO" }]);
   });

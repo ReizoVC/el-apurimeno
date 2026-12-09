@@ -104,7 +104,7 @@ export function crearColaImpresion(o: OpcionesCola): ColaImpresion {
       o.registro.warn({ anchoLogo: logo.ancho, anchoPapelMm: impresora.anchoPapelMm }, "El logotipo no cabe en el papel: se imprime sin él");
       logo = null;
     }
-    return comandosComprobante(lineas, { ...opcionesEscPos, logo });
+    return comandosComprobante(lineas, { ...opcionesEscPos, logo, anchoPuntos: PUNTOS_POR_LINEA[impresora.anchoPapelMm] });
   }
 
   /**

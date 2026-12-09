@@ -80,6 +80,7 @@ describe("Impresión en cada cobro (ADR-05, RF-56)", () => {
         anchoPapelMm: 80,
         metodosPago: (await e.prisma.metodoPago.findMany()).map((m) => ({ ...m })),
         esCopia: false,
+        habitacion: "205",
       }),
     );
     const escrito = readFileSync(archivo);
@@ -110,7 +111,31 @@ describe("Impresión en cada cobro (ADR-05, RF-56)", () => {
       new Set([ticketIngreso.id, hora.json<{ ticket: { id: string } }>().ticket.id, TicketSchema.parse(venta.json()).id]),
     );
     // Tres comprobantes, uno detrás de otro, cada uno con su corte.
-    expect(readFileSync(archivo).toString("latin1").split("\x1dV\x01")).toHaveLength(4);
+    const comprobantes = readFileSync(archivo).toString("latin1").split("\x1dV\x01");
+    expect(comprobantes).toHaveLength(4);
+    // La habitación, en negrita debajo del número, en el ingreso y en la hora adicional; la venta sin habitación no la lleva.
+    const conHabitacion = comprobantes.filter((c) => c.includes("\x1bE\x01Habitaci\xa2n 205\x1bE\x00\n"));
+    expect(conHabitacion).toHaveLength(2);
+  });
+
+  it("una venta asociada a una habitación (RN-24) dice a qué habitación en el comprobante", async () => {
+    await levantar(transporteArchivo(archivo));
+    await ingreso("clave-imp-hab-1");
+    const cat = await e.prisma.categoriaProducto.create({ data: { id: "cat-1", nombre: "Bebidas" } });
+    await e.prisma.producto.create({
+      data: { id: "p-1", categoriaId: cat.id, nombre: "Agua", codigoBarras: null, precioHuesped: 150, precioPublico: 200, controlaStock: false, stock: 0, activo: true },
+    });
+    const venta = await llamar(
+      "POST",
+      RUTAS.registrarVenta,
+      { items: [{ productoId: "p-1", cantidadMilesimas: 1000 }], esHuesped: true, habitacionReferenciaId: "hab-205", ajuste: null, pagos: [efectivo(150)] },
+      "clave-imp-hab-2",
+    );
+    expect(venta.statusCode).toBe(201);
+    await app.colaImpresion();
+    const comprobanteVenta = readFileSync(archivo).toString("latin1").split("\x1dV\x01")[1] ?? "";
+    expect(comprobanteVenta).toContain("Agua");
+    expect(comprobanteVenta).toContain("\x1bE\x01Habitaci\xa2n 205\x1bE\x00\n");
   });
 
   it("si la impresora falla, el cobro queda firme y el trabajo en ERROR (RF-56)", async () => {

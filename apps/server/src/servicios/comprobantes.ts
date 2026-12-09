@@ -1,8 +1,21 @@
 import type { ReimpresionRespuesta } from "@apurimeno/contracts";
 import { componerComprobante } from "@apurimeno/domain";
 import { auditar } from "../auditoria.js";
+import type { PrismaClient, Transaccion } from "../db.js";
 import { INCLUIR_TICKET, aConfiguracion, aMetodoPago, aTicket, aTrabajoImpresion } from "../mapeo.js";
 import { contextoDominio, noEncontrado, type ContextoServicio } from "./contexto.js";
+
+/**
+ * Número de la habitación que sale en el comprobante: la del alquiler (ingreso u hora adicional) o la de una venta
+ * asociada a una habitación (RN-24). null si el ticket no tiene ninguna.
+ */
+export async function habitacionDelTicket(db: PrismaClient | Transaccion, ticketId: string): Promise<string | null> {
+  const fila = await db.ticket.findUniqueOrThrow({
+    where: { id: ticketId },
+    select: { alquiler: { select: { habitacion: { select: { numero: true } } } }, habitacionReferencia: { select: { numero: true } } },
+  });
+  return fila.alquiler?.habitacion.numero ?? fila.habitacionReferencia?.numero ?? null;
+}
 
 /**
  * Reimpresión (CU-22, RF-44): encola una copia del comprobante de un ticket ya emitido y la audita. El
@@ -25,6 +38,7 @@ export async function reimprimirTicketServicio(ctx: ContextoServicio, ticketId: 
       esCopia: true,
       // La vista previa dice lo mismo que el papel: en capacitación, también la marca CAPACITACIÓN.
       esCapacitacion: ctx.capacitacion === true,
+      habitacion: await habitacionDelTicket(tx, ticketId),
     });
     const trabajo = aTrabajoImpresion(
       await tx.trabajoImpresion.create({

@@ -432,7 +432,7 @@ tamaño doble y una regla de 48 columnas), que `GS V 1` corte, y cuántas línea
   `problemaLogo`), el Dashboard lo muestra en la Vista general con el motivo, y el POS le avisa al cajero que no
   se imprimen comprobantes si la impresora quedó sin configurar.
 - Bytes: `GS v 0` (imagen de un bit del ancho del papel: 72 bytes por fila en 80 mm, 195 filas, 14 040 bytes, con
-  el logotipo centrado dentro y blanco a los lados), `ESC J 8` (1 mm de separación) y el nombre del negocio de la configuración, en negrita y fuente A. El nombre es
+  el logotipo centrado dentro y blanco a los lados), `ESC d 1` (una línea de separación) y el nombre del negocio de la configuración, en negrita y fuente A. El nombre es
   texto de la impresora, no parte de la imagen.
 - **`GS v 0` con cada comprobante**, no una imagen guardada en la impresora: `ESC @` borra las descargadas con
   `GS *`, y guardarla en la memoria no volátil (`FS q`, `GS ( L`) gasta ciclos de escritura. Son 14 KB más por
@@ -532,9 +532,14 @@ solo vuelve a enviar comprobantes ya encolados. No se audita, igual que los rein
   `{28d78fad-5a12-11d1-ae5b-0000f803a8c2}`.
 - En papel salieron bien: PC850 (tildes y "ñ"), negrita, tamaño doble, la regla de 48 columnas y el corte
   (`GS V 1`). El logotipo salió a la izquierda (ver "Logotipo").
-- **Falta confirmar con el servidor** (después de instalar esta versión): `IMPRESORA_DISPOSITIVO="usb"`,
-  `pnpm buscar-impresora` la lista, `--estado` (si contesta `DLE EOT` por USB), la página de prueba con el logotipo
-  centrado y un comprobante real de la instancia de capacitación. Los pasos 4 y 5 de abajo siguen pendientes.
+- Con el servidor ya corregido (mismo día, `IMPRESORA_DISPOSITIVO="usb"`): `pnpm buscar-impresora` la lista,
+  la página de prueba salió con el logotipo centrado. **Por USB no contesta `DLE EOT`** (`--estado`: "sin
+  respuesta"): imprime, pero el sistema no puede avisar de papel acabado ni de tapa abierta.
+- Dos hojas de diagnóstico mostraron que el primer avance en puntos (`ESC J n`) después de la imagen no mueve el
+  papel: el nombre salía encima del borde del logotipo y con la negrita poco visible. `ESC d 1`, dos saltos de
+  línea o dos `ESC J` sí dejan el espacio. Ahora va `ESC d 1`. `ESC E` (negrita) sí se nota en una línea aparte.
+- **Falta:** la página de prueba con ese espacio (que el nombre salga separado y en negrita) y un comprobante real
+  de la instancia de capacitación. Los pasos 4 y 5 de abajo siguen pendientes.
 
 **Para probar con la impresora conectada:**
 1. `pnpm buscar-impresora` y, con el valor sugerido en `apps/server/.env`, `pnpm enviar-impresora --estado`: debe

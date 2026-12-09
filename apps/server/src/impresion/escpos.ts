@@ -58,8 +58,12 @@ export const COMANDO = {
 /** Puntos por línea a 203 ppp (8 puntos por mm): 72 mm útiles en papel de 80 mm, 48 mm en papel de 58 mm. */
 export const PUNTOS_POR_LINEA: Readonly<Record<58 | 80, number>> = { 58: 384, 80: 576 };
 
-/** Separación entre el logotipo y el nombre del negocio, en puntos (1 mm). */
-export const ESPACIO_BAJO_LOGO = 8;
+/**
+ * Separación entre el logotipo y el nombre del negocio: una línea (`ESC d 1`). En la RED-E803 (prueba del 09/12/2026)
+ * el primer avance en puntos (`ESC J n`) después de la imagen no movía el papel y el nombre salía encima del borde
+ * del logotipo; `ESC d 1` dejó el espacio, igual que dos saltos de línea o dos `ESC J`.
+ */
+export const LINEAS_BAJO_LOGO = 1;
 
 /** Letras del español y signos habituales, fuera de ASCII, en cada página de códigos. */
 // prettier-ignore
@@ -183,5 +187,5 @@ export function comandosComprobante(
  * no aplica la alineación a `GS v 0`. Así sale igual en cualquier impresora, la aplique o no.
  */
 export function comandosLogo(logo: ImagenMonocromo, anchoPuntos: number = PUNTOS_POR_LINEA[80]): number[] {
-  return [...COMANDO.imagenRaster(centrarEnAncho(logo, anchoPuntos)), ...COMANDO.avanzarPuntos(ESPACIO_BAJO_LOGO)];
+  return [...COMANDO.imagenRaster(centrarEnAncho(logo, anchoPuntos)), ...COMANDO.avanzarLineas(LINEAS_BAJO_LOGO)];
 }

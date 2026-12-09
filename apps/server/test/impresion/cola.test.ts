@@ -325,10 +325,10 @@ describe("Logotipo en el comprobante impreso", () => {
     await app.colaImpresion();
     const bytes = readFileSync(archivo);
     // ESC @, ESC t 2, ESC M 0, GS v 0 0 (72 bytes por fila: los 576 puntos del papel de 80 mm) (195 filas), 14040
-    // bytes de imagen con el logotipo centrado dentro (la RED-E803 no aplica ESC a a las imágenes), ESC J 8.
+    // bytes de imagen con el logotipo centrado dentro (la RED-E803 no aplica ESC a a las imágenes), ESC d 1.
     expect(bytes.subarray(0, 16).toString("hex")).toBe("1b401b74021b4d001d7630004800c300");
     expect(bytes.subarray(16, 16 + 14040).equals(Buffer.from(centrarEnAncho(logo, 576).datos))).toBe(true);
-    expect(bytes.subarray(16 + 14040, 16 + 14040 + 3).toString("hex")).toBe("1b4a08");
+    expect(bytes.subarray(16 + 14040, 16 + 14040 + 3).toString("hex")).toBe("1b6401");
     // El nombre de la semilla, centrado en 48 columnas, en negrita ("ñ" = A4 en PC850).
     const nombre = bytes.subarray(16 + 14043, bytes.indexOf(0x0a, 16 + 14043) + 1);
     expect(nombre.toString("latin1")).toBe(`\x1bE\x01${" ".repeat(18)}El Apurime\xa4o\x1bE\x00\n`);

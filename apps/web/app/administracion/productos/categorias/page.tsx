@@ -79,7 +79,7 @@ export default function Categorias() {
     <>
       <Encabezado
         titulo="Categorías"
-        descripcion="Agrupan los productos. Renombrar una categoría no cambia las ventas ya registradas."
+        descripcion="Agrupan los productos, y son opcionales: un producto sin categoría queda en «Sin categoría». Renombrar una categoría no cambia las ventas ya registradas."
       />
       {aviso !== null && (
         <Aviso tipo={aviso.tipo} onCerrar={() => setAviso(null)}>
@@ -95,10 +95,10 @@ export default function Categorias() {
       <Card>
         <CardContent className="flex flex-col gap-4 pt-4">
           <div className="flex items-end gap-2">
-            <Campo etiqueta="Nueva categoría">
+            <Campo etiqueta="Crear una categoría">
               <Input
                 className="w-64"
-                placeholder="Bebidas"
+                placeholder="Nombre, p. ej. Bebidas"
                 value={nueva}
                 onChange={(e) => setNueva(e.target.value)}
                 onKeyDown={(e) => {
@@ -107,11 +107,10 @@ export default function Categorias() {
               />
             </Campo>
             <Button
-              variant="outline"
               disabled={nueva.trim() === "" || enviando}
               onClick={() => void crear()}
             >
-              Agregar
+              Crear categoría
             </Button>
           </div>
           <Table>
@@ -134,14 +133,18 @@ export default function Categorias() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setAccion({ id: c.id, tipo: "renombrar" })}
+                        onClick={() =>
+                          setAccion({ id: c.id, tipo: "renombrar" })
+                        }
                       >
                         Renombrar
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setAccion({ id: c.id, tipo: "eliminar" })}
+                        onClick={() =>
+                          setAccion({ id: c.id, tipo: "eliminar" })
+                        }
                       >
                         Eliminar
                       </Button>
@@ -153,7 +156,8 @@ export default function Categorias() {
                         onCancelar={() => setAccion(null)}
                         onGuardar={(nombre) =>
                           ejecutar(
-                            () => servidor.renombrarCategoriaProducto(c.id, nombre),
+                            () =>
+                              servidor.renombrarCategoriaProducto(c.id, nombre),
                             `"${c.nombre}" ahora se llama "${nombre}".`,
                           )
                         }
@@ -168,7 +172,8 @@ export default function Categorias() {
                         onCancelar={() => setAccion(null)}
                         onEliminar={(moverA) =>
                           ejecutar(
-                            () => servidor.eliminarCategoriaProducto(c.id, moverA),
+                            () =>
+                              servidor.eliminarCategoriaProducto(c.id, moverA),
                             `Categoría "${c.nombre}" eliminada.`,
                           )
                         }
@@ -217,7 +222,11 @@ function Renombrar({
           }}
         />
       </Campo>
-      <Button size="sm" disabled={!valido} onClick={() => void onGuardar(limpio)}>
+      <Button
+        size="sm"
+        disabled={!valido}
+        onClick={() => void onGuardar(limpio)}
+      >
         Guardar
       </Button>
       <Button variant="ghost" size="sm" onClick={onCancelar}>

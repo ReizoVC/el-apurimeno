@@ -76,6 +76,8 @@ export default function Productos() {
   } | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("");
+  const sinCategorias =
+    categorias.datos !== null && categorias.datos.length === 0;
   const [verInactivos, setVerInactivos] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [aviso, setAviso] = useState<AvisoPantalla>(null);
@@ -143,13 +145,38 @@ export default function Productos() {
         titulo="Productos e inventario"
         descripcion="Catálogo de la tienda con sus precios de huésped y público, y el control de su stock."
       >
-        <Button
-          disabled={(categorias.datos ?? []).length === 0}
-          onClick={() => setEditando("nuevo")}
-        >
-          Nuevo producto
-        </Button>
+        {sinCategorias ? (
+          <Button asChild>
+            <Link href="/administracion/productos/categorias">
+              Crear una categoría
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            disabled={categorias.datos === null}
+            onClick={() => setEditando("nuevo")}
+          >
+            Nuevo producto
+          </Button>
+        )}
       </Encabezado>
+      {/* Todo producto va en una categoría: sin ninguna, se explica arriba en vez de dejar el botón gris. */}
+      {sinCategorias && (
+        <div
+          role="status"
+          className="rounded-md border border-amber-500/50 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          Para agregar productos primero hay que crear al menos una categoría
+          (por ejemplo «Bebidas» o «Snacks»). Use{" "}
+          <Link
+            href="/administracion/productos/categorias"
+            className="font-medium underline"
+          >
+            Crear una categoría
+          </Link>
+          ; después vuelva aquí y aparecerá «Nuevo producto».
+        </div>
+      )}
       {aviso !== null && (
         <Aviso tipo={aviso.tipo} onCerrar={() => setAviso(null)}>
           {aviso.texto}

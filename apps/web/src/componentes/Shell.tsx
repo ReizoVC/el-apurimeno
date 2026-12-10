@@ -215,13 +215,19 @@ export function Shell({ children }: { children: ReactNode }) {
     <ContextoSesion.Provider value={sesion}>
       <MarcoCapacitacion activo={sesion.entorno === "CAPACITACION"}>
         <div className="flex min-h-screen bg-muted/30">
-          <aside className="flex w-60 shrink-0 flex-col border-r bg-background">
+          {/*
+            Fija a la altura de la ventana: "Cerrar sesión" queda siempre a la vista, aunque la página sea larga. En
+            capacitación, debajo de la franja fija de arriba (h-9).
+          */}
+          <aside
+            className={`sticky flex w-60 shrink-0 flex-col border-r bg-background ${sesion.entorno === "CAPACITACION" ? "top-9 h-[calc(100vh-2.25rem)]" : "top-0 h-screen"}`}
+          >
             <div className="border-b px-4 py-3">
               <p className="font-semibold">El Apurimeño</p>
               <p className="text-xs text-muted-foreground">Dashboard</p>
             </div>
             <nav
-              className="flex flex-1 flex-col gap-4 p-3 text-sm"
+              className="flex flex-1 flex-col gap-4 overflow-y-auto p-3 text-sm"
               aria-label="Secciones"
             >
               {grupos.map((grupo) => (
@@ -254,9 +260,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 </span>
               </p>
               <Button
-                variant="ghost"
-                size="sm"
-                className="mt-1 px-0"
+                variant="outline"
+                className="mt-2 w-full font-medium"
                 onClick={() => salir(null)}
               >
                 Cerrar sesión

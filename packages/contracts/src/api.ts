@@ -16,6 +16,8 @@ import { ConfiguracionGlobalSchema } from "./configuracion.js";
 import { CodigoErrorNegocioSchema } from "./errores.js";
 import {
   EstadoTemporalAlquilerSchema,
+  EstadoTicketSchema,
+  TipoTicketSchema,
   MotivoSalidaSchema,
   OperacionAutorizableSchema,
   OrigenPrecioAlquilerSchema,
@@ -50,6 +52,10 @@ export const RUTAS = {
   registrarHoraAdicional: "/alquileres/:id/horas-adicionales",
   registrarSalida: "/alquileres/:id/salida",
   registrarSalidaSinPago: "/alquileres/:id/salida-sin-pago",
+  /** Historial de alquileres con su cliente (decisión 32): solo con `client_pricing.manage`, nunca el cajero. */
+  historialAlquileres: "/alquileres/historial",
+  /** Quién ocupa la habitación, solo mientras el alquiler está abierto (decisión 32). */
+  clienteDeAlquiler: "/alquileres/:id/cliente",
   categoriasProducto: "/categorias-producto",
   categoriaProducto: "/categorias-producto/:id",
   productos: "/productos",
@@ -300,6 +306,46 @@ export const TableroSchema = z
   })
   .strict();
 export type Tablero = z.infer<typeof TableroSchema>;
+
+/**
+ * Cliente de un alquiler abierto (decisión 32), para que el cajero sepa quién ocupa la habitación. null si ingresó
+ * sin identificarse. Ruta aparte del tablero para no romper a los POS anteriores, que rechazan campos nuevos.
+ */
+export const ClienteDeAlquilerRespuestaSchema = z.object({ cliente: ClienteSchema.nullable() }).strict();
+export type ClienteDeAlquilerRespuesta = z.infer<typeof ClienteDeAlquilerRespuestaSchema>;
+
+/** Cuántos alquileres devuelve el historial: los más recientes que cumplen el filtro. */
+export const LIMITE_HISTORIAL_ALQUILERES = 200;
+
+/**
+ * Filtro del historial de alquileres (decisión 32). Periodo [desde, hasta) en UTC sobre la hora de ingreso; el
+ * Dashboard lo arma con días de Lima. Sin filtros: los últimos `LIMITE_HISTORIAL_ALQUILERES`.
+ */
+export const HistorialAlquileresConsultaSchema = z
+  .object({
+    desde: FechaISOSchema.optional(),
+    hasta: FechaISOSchema.optional(),
+    habitacionId: IdSchema.optional(),
+    clienteId: IdSchema.optional(),
+  })
+  .strict();
+export type HistorialAlquileresConsulta = z.infer<typeof HistorialAlquileresConsultaSchema>;
+
+/** Una fila del historial: el alquiler, su habitación, su cliente (si se identificó), sus cobros y quién lo registró. */
+export const FilaHistorialAlquilerSchema = z
+  .object({
+    alquiler: AlquilerSchema,
+    habitacionNumero: TextoRequeridoSchema,
+    cliente: ClienteSchema.nullable(),
+    tickets: z.array(
+      z
+        .object({ numero: z.number().int().positive(), tipo: TipoTicketSchema, estado: EstadoTicketSchema, total: CentimosConSignoSchema })
+        .strict(),
+    ),
+    registradoPorNombre: TextoRequeridoSchema,
+  })
+  .strict();
+export type FilaHistorialAlquiler = z.infer<typeof FilaHistorialAlquilerSchema>;
 
 export const SalidaSinPagoEntradaSchema = z.object({ motivo: z.string() }).strict();
 export type SalidaSinPagoEntrada = z.infer<typeof SalidaSinPagoEntradaSchema>;

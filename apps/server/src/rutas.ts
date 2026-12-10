@@ -44,6 +44,9 @@ import {
   TicketsConsultaSchema,
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
+  ClienteDeAlquilerRespuestaSchema,
+  FilaHistorialAlquilerSchema,
+  HistorialAlquileresConsultaSchema,
 } from "@apurimeno/contracts";
 import { puede } from "@apurimeno/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -86,6 +89,7 @@ import {
   registrarMovimientoCajaServicio,
   turnoActualServicio,
 } from "./servicios/turnos.js";
+import { clienteDeAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
 
@@ -182,6 +186,16 @@ export function registrarRutas(
 
   app.post(RUTAS.registrarSalida, { config: { operacion: "REGISTRAR_SALIDA" } }, async (request: ConId) =>
     SalidaRespuestaSchema.parse(await registrarSalidaServicio(ctx(request), request.params.id)),
+  );
+
+  app.get(RUTAS.historialAlquileres, { config: { operacion: "CONSULTAR_HISTORIAL_ALQUILERES" } }, async (request) =>
+    FilaHistorialAlquilerSchema.array().parse(
+      await historialAlquileresServicio(ctx(request), validar(HistorialAlquileresConsultaSchema, request.query)),
+    ),
+  );
+
+  app.get(RUTAS.clienteDeAlquiler, { config: { operacion: "CONSULTAR_CLIENTE_DE_ALQUILER" } }, async (request: ConId) =>
+    ClienteDeAlquilerRespuestaSchema.parse(await clienteDeAlquilerServicio(ctx(request), request.params.id)),
   );
 
   app.post(RUTAS.registrarSalidaSinPago, { config: { operacion: "REGISTRAR_SALIDA_SIN_PAGO" } }, async (request: ConId) => {

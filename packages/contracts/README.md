@@ -415,6 +415,20 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     juntos. Una migración multiplica por 1000 las cantidades guardadas y deja las salidas anteriores con el motivo OTRO;
     lo que ya quedó en la auditoría conserva sus cantidades en unidades.
 
+32. **Quién alquiló qué habitación: el cajero solo mientras está adentro; el historial, solo para quien administra
+    clientes** (`GET /alquileres/:id/cliente`, `GET /alquileres/historial`). Pedido del negocio el 09/12/2026: saber
+    a quién corresponde cada alquiler, sin imprimirlo en el comprobante (RN-38 sigue igual).
+    - **Cajero (`pos.access`):** en el POS, la habitación ocupada muestra el cliente identificado al ingresar
+      (`ClienteDeAlquilerRespuesta`). Con el alquiler cerrado o anulado la ruta responde `NO_ENCONTRADO`: el cajero no
+      puede consultar quién estuvo antes.
+    - **Historial (`client_pricing.manage`):** el Dashboard lista los alquileres con su cliente, sus tickets y quién
+      registró el ingreso, por días de Lima y habitación, y desde la ficha de cada cliente. Son los mismos datos
+      personales que ya administra ese permiso; los cajeros no lo tienen. Como mucho `LIMITE_HISTORIAL_ALQUILERES`.
+    - **Ruta aparte, no un campo del tablero:** `AlquilerEnTablero` es estricto, y un POS anterior rechazaría el
+      tablero entero si llegara un campo nuevo. Con una ruta aparte, el servidor se actualiza antes que el POS sin
+      romperlo.
+    - Nada de esto va al espejo en la nube: los datos de clientes nunca salen del local.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

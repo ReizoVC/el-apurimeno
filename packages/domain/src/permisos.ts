@@ -24,6 +24,13 @@ export const PERMISO_POR_OPERACION = {
   FORZAR_CIERRE_TURNO: "shifts.force_close",
   REGISTRAR_MOVIMIENTO_CAJA: "shifts.cash_movement",
   CONSULTAR_TABLERO: "pos.access",
+  /** Quién ocupa una habitación, solo mientras el alquiler está abierto (decisión 32). */
+  CONSULTAR_CLIENTE_DE_ALQUILER: "pos.access",
+  /**
+   * Quién alquiló qué habitación (decisión 32): con los datos de clientes, solo para quien los administra. El cajero
+   * ve al cliente en el tablero mientras ocupa la habitación, pero no tiene historial.
+   */
+  CONSULTAR_HISTORIAL_ALQUILERES: "client_pricing.manage",
   REGISTRAR_INGRESO: "rentals.checkin",
   BUSCAR_CLIENTE: "rentals.checkin",
   /** El cajero registra al cliente nuevo al tomar sus datos en el ingreso (CU-04 paso 3); el Administrador, en CU-08. */

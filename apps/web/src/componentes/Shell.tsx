@@ -86,6 +86,12 @@ const SECCIONES: {
     grupo: "Administración",
   },
   {
+    href: "/administracion/alquileres",
+    etiqueta: "Historial de alquileres",
+    permiso: "client_pricing.manage",
+    grupo: "Administración",
+  },
+  {
     href: "/administracion/productos",
     etiqueta: "Productos",
     permiso: "inventory.manage",

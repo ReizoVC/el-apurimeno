@@ -2,6 +2,7 @@ import {
   AnularTicketRespuestaSchema,
   CABECERA_IDEMPOTENCIA,
   CategoriaProductoSchema,
+  ClienteDeAlquilerRespuestaSchema,
   ClienteSchema,
   CotizacionHoraAdicionalRespuestaSchema,
   CotizacionIngresoRespuestaSchema,
@@ -215,6 +216,12 @@ export const servidor = {
         cuerpo: entrada,
         claveIdempotencia: clave,
       },
+    ),
+  clienteDeAlquiler: (alquilerId: string) =>
+    llamar(
+      "GET",
+      conId(RUTAS.clienteDeAlquiler, alquilerId),
+      ClienteDeAlquilerRespuestaSchema,
     ),
   registrarSalida: (alquilerId: string) =>
     llamar(

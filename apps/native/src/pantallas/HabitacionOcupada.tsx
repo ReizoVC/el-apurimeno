@@ -93,6 +93,7 @@ export function HabitacionOcupada({
       {vista === "resumen" && (
         <>
           <CardContent className="flex flex-col gap-2 text-sm">
+            <ClienteOcupante alquilerId={alquiler.id} />
             {temporal === "EN_SOBRETIEMPO" && (
               <Aviso tipo="error">
                 Sobretiempo: cobre una hora adicional o registre la salida sin
@@ -158,6 +159,40 @@ export function HabitacionOcupada({
         />
       )}
     </Card>
+  );
+}
+
+/**
+ * Quién ocupa la habitación (decisión 32). El servidor solo lo dice mientras el alquiler está abierto: al salir, el
+ * cajero ya no puede ver quién estuvo. Si no se puede consultar, la pantalla sigue funcionando sin el dato.
+ */
+function ClienteOcupante({ alquilerId }: { alquilerId: string }) {
+  const [texto, setTexto] = useState<string | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    servidor.clienteDeAlquiler(alquilerId).then(
+      ({ cliente }) => {
+        if (!vigente) return;
+        setTexto(
+          cliente === null
+            ? "sin identificar"
+            : [cliente.nombre, cliente.documento === null ? null : `doc. ${cliente.documento}`]
+                .filter((x) => x !== null)
+                .join(" · "),
+        );
+      },
+      () => vigente && setTexto(null),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [alquilerId]);
+  if (texto === null) return null;
+  return (
+    <p>
+      <span className="text-muted-foreground">Cliente: </span>
+      {texto}
+    </p>
   );
 }
 

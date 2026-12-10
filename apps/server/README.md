@@ -190,6 +190,8 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `POST /turnos` | `ABRIR_TURNO` | — |
 | `GET /turnos/actual` | `ABRIR_TURNO` o `CERRAR_TURNO` | — |
 | `GET /tablero` | `CONSULTAR_TABLERO` | — |
+| `GET /alquileres/:id/cliente` | `CONSULTAR_CLIENTE_DE_ALQUILER` | — |
+| `GET /alquileres/historial?desde=&hasta=&habitacionId=&clienteId=` | `CONSULTAR_HISTORIAL_ALQUILERES` | — |
 | `POST /turnos/actual/cierre` | `CERRAR_TURNO` | — |
 | `POST /alquileres/cotizacion` | `REGISTRAR_INGRESO` | — |
 | `POST /alquileres` | `REGISTRAR_INGRESO` | Sí |

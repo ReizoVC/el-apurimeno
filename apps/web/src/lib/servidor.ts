@@ -13,6 +13,7 @@ import {
   LogoComprobanteSchema,
   MetodoPagoRespuestaSchema,
   MovimientoHistorialSchema,
+  FilaHistorialAlquilerSchema,
   MovimientoStockRespuestaSchema,
   PrecioEspecialRespuestaSchema,
   ProductoSchema,
@@ -33,6 +34,7 @@ import {
   UsuarioRespuestaSchema,
   type AuditoriaConsulta,
   type ClienteEntrada,
+  type HistorialAlquileresConsulta,
   type ConfiguracionGlobal,
   type ConteoStockEntrada,
   type DestinoRespaldo,
@@ -323,6 +325,12 @@ export const servidor = {
       conId(RUTAS.conteoStock, id),
       MovimientoStockRespuestaSchema,
       e,
+    ),
+  historialAlquileres: (c: HistorialAlquileresConsulta) =>
+    llamar(
+      "GET",
+      `${RUTAS.historialAlquileres}${query({ ...c })}`,
+      FilaHistorialAlquilerSchema.array(),
     ),
   movimientosInventario: (productoId: string | undefined) =>
     llamar(

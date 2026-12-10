@@ -38,6 +38,7 @@ import {
   soles,
 } from "@apurimeno/formato";
 import { mensajeDe, servidor } from "../../../src/lib/servidor";
+import { TablaAlquileres } from "../../../src/componentes/TablaAlquileres";
 
 type AvisoEstado = { tipo: "error" | "exito"; texto: string } | null;
 const nombreDe = (c: Cliente) =>
@@ -132,6 +133,12 @@ export default function Clientes() {
                 onAviso={setAviso}
               />
             )}
+            {seleccionado !== "nuevo" && (
+              <AlquileresDelCliente
+                key={`alquileres-${seleccionado.id}`}
+                cliente={seleccionado}
+              />
+            )}
           </div>
         )}
       </div>
@@ -196,6 +203,30 @@ function FormularioCliente({
           {cliente === null ? "Registrar" : "Guardar cambios"}
         </Button>
       </CardFooter>
+    </Card>
+  );
+}
+
+/** Habitaciones que alquiló el cliente (decisión 32), las más recientes primero. */
+function AlquileresDelCliente({ cliente }: { cliente: Cliente }) {
+  const filas = useCarga(
+    () => servidor.historialAlquileres({ clienteId: cliente.id }),
+    [cliente.id],
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Alquileres</CardTitle>
+        <CardDescription>
+          Las habitaciones que alquiló, las más recientes primero.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {filas.error !== null && <Aviso tipo="error">{filas.error}</Aviso>}
+        {filas.datos !== null && (
+          <TablaAlquileres filas={filas.datos} sinCliente />
+        )}
+      </CardContent>
     </Card>
   );
 }

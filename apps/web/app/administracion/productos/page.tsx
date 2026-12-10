@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import {
   MotivoSalidaSchema,
+  NOMBRE_SIN_CATEGORIA,
   UnidadMedidaSchema,
   type CategoriaProducto,
   type MotivoSalida,
@@ -76,8 +77,6 @@ export default function Productos() {
   } | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("");
-  const sinCategorias =
-    categorias.datos !== null && categorias.datos.length === 0;
   const [verInactivos, setVerInactivos] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [aviso, setAviso] = useState<AvisoPantalla>(null);
@@ -145,38 +144,8 @@ export default function Productos() {
         titulo="Productos e inventario"
         descripcion="Catálogo de la tienda con sus precios de huésped y público, y el control de su stock."
       >
-        {sinCategorias ? (
-          <Button asChild>
-            <Link href="/administracion/productos/categorias">
-              Crear una categoría
-            </Link>
-          </Button>
-        ) : (
-          <Button
-            disabled={categorias.datos === null}
-            onClick={() => setEditando("nuevo")}
-          >
-            Nuevo producto
-          </Button>
-        )}
+        <Button onClick={() => setEditando("nuevo")}>Nuevo producto</Button>
       </Encabezado>
-      {/* Todo producto va en una categoría: sin ninguna, se explica arriba en vez de dejar el botón gris. */}
-      {sinCategorias && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-500/50 bg-amber-50 p-3 text-sm text-amber-900"
-        >
-          Para agregar productos primero hay que crear al menos una categoría
-          (por ejemplo «Bebidas» o «Snacks»). Use{" "}
-          <Link
-            href="/administracion/productos/categorias"
-            className="font-medium underline"
-          >
-            Crear una categoría
-          </Link>
-          ; después vuelva aquí y aparecerá «Nuevo producto».
-        </div>
-      )}
       {aviso !== null && (
         <Aviso tipo={aviso.tipo} onCerrar={() => setAviso(null)}>
           {aviso.texto}
@@ -339,9 +308,7 @@ export default function Productos() {
               {productos.datos !== null && visibles.length === 0 && (
                 <p className="py-4 text-center text-sm text-muted-foreground">
                   {productos.datos.length === 0
-                    ? (categorias.datos ?? []).length === 0
-                      ? "Todavía no hay productos. Primero cree una categoría en la pestaña Categorías; después, Nuevo producto."
-                      : "Todavía no hay productos. Use Nuevo producto."
+                    ? "Todavía no hay productos. Use Nuevo producto."
                     : "Ningún producto coincide con la búsqueda."}
                 </p>
               )}
@@ -353,6 +320,7 @@ export default function Productos() {
             key={editando === "nuevo" ? "nuevo" : editando.id}
             producto={editando === "nuevo" ? null : editando}
             categorias={categorias.datos ?? []}
+            onCategoriaCreada={() => void categorias.recargar()}
             onGuardar={guardar}
             onCancelar={() => setEditando(null)}
           />
@@ -565,18 +533,40 @@ function cantidadOpcional(
 function FormularioProducto({
   producto,
   categorias,
+  onCategoriaCreada,
   onGuardar,
   onCancelar,
 }: {
   producto: Producto | null;
   categorias: CategoriaProducto[];
+  onCategoriaCreada: () => void;
   onGuardar: (entrada: ProductoEntrada) => Promise<void>;
   onCancelar: () => void;
 }) {
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
-  const [categoriaId, setCategoriaId] = useState(
-    producto?.categoriaId ?? (categorias.length === 1 ? categorias[0]!.id : ""),
+  // "" es «Sin categoría» (decisión 33): el servidor lo guarda en esa categoría.
+  const [categoriaId, setCategoriaId] = useState(() =>
+    producto === null ||
+    categorias.find((c) => c.id === producto.categoriaId)?.nombre ===
+      NOMBRE_SIN_CATEGORIA
+      ? ""
+      : producto.categoriaId,
   );
+  const [categoriaNueva, setCategoriaNueva] = useState<string | null>(null);
+  const [errorCategoria, setErrorCategoria] = useState<string | null>(null);
+  const crearCategoria = async () => {
+    const nombreCategoria = (categoriaNueva ?? "").trim();
+    if (nombreCategoria === "") return;
+    setErrorCategoria(null);
+    try {
+      const creada = await servidor.crearCategoriaProducto(nombreCategoria);
+      onCategoriaCreada();
+      setCategoriaId(creada.id);
+      setCategoriaNueva(null);
+    } catch (e) {
+      setErrorCategoria(mensajeDe(e));
+    }
+  };
   const [sku, setSku] = useState(producto?.sku ?? "");
   const [codigo, setCodigo] = useState(producto?.codigoBarras ?? "");
   const [unidad, setUnidad] = useState<UnidadMedida>(
@@ -616,7 +606,7 @@ function FormularioProducto({
     milesimasOptimo < milesimasMinimo;
   const valido =
     nombre.trim() !== "" &&
-    categoriaId !== "" &&
+    categoriaNueva === null &&
     centimosHuesped !== null &&
     centimosPublico !== null &&
     centimosCosto !== undefined &&
@@ -630,7 +620,7 @@ function FormularioProducto({
     setEnviando(true);
     try {
       await onGuardar({
-        categoriaId,
+        categoriaId: categoriaId === "" ? null : categoriaId,
         nombre: nombre.trim(),
         sku: sku.trim() === "" ? null : sku.trim(),
         codigoBarras: codigo.trim() === "" ? null : codigo.trim(),
@@ -670,19 +660,70 @@ function FormularioProducto({
             placeholder="Gaseosa 500 ml"
           />
         </Campo>
-        <Campo etiqueta="Categoría">
-          <select
-            className={CLASE_SELECT}
-            value={categoriaId}
-            onChange={(e) => setCategoriaId(e.target.value)}
-          >
-            <option value="">Elegir…</option>
-            {categorias.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
+        <Campo etiqueta="Categoría (opcional)">
+          {categoriaNueva === null ? (
+            <div className="flex gap-2">
+              <select
+                className={CLASE_SELECT}
+                value={categoriaId}
+                onChange={(e) => setCategoriaId(e.target.value)}
+              >
+                {/* Si ya existe «Sin categoría», es la misma opción que vacío: no se repite. */}
+                <option value="">{NOMBRE_SIN_CATEGORIA}</option>
+                {categorias
+                  .filter((c) => c.nombre !== NOMBRE_SIN_CATEGORIA)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+              </select>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCategoriaNueva("")}
+              >
+                Nueva
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Input
+                  autoFocus
+                  placeholder="Nombre, p. ej. Bebidas"
+                  value={categoriaNueva}
+                  onChange={(e) => setCategoriaNueva(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void crearCategoria();
+                    if (e.key === "Escape") setCategoriaNueva(null);
+                  }}
+                />
+                <Button
+                  type="button"
+                  disabled={categoriaNueva.trim() === ""}
+                  onClick={() => void crearCategoria()}
+                >
+                  Crear
+                </Button>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="self-start px-0"
+                onClick={() => {
+                  setCategoriaNueva(null);
+                  setErrorCategoria(null);
+                }}
+              >
+                Cancelar la categoría nueva
+              </Button>
+              {errorCategoria !== null && (
+                <p className="text-sm text-destructive">{errorCategoria}</p>
+              )}
+            </div>
+          )}
         </Campo>
         <Campo
           etiqueta="SKU (código interno, opcional)"

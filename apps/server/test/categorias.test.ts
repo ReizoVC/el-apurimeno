@@ -1,4 +1,4 @@
-import { CategoriaProductoSchema, RUTAS } from "@apurimeno/contracts";
+import { CategoriaProductoSchema, NOMBRE_SIN_CATEGORIA, ProductoSchema, RUTAS } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
@@ -85,5 +85,41 @@ describe("Eliminar categoría (decisión 28)", () => {
     expect((await e.llamar("DELETE", `${categoria("cat-snacks")}?moverA=cat-snacks`, admin)).statusCode).toBe(400);
     expect((await e.llamar("DELETE", `${categoria("cat-snacks")}?moverA=no-existe`, admin)).statusCode).toBe(404);
     expect(await e.prisma.producto.count({ where: { categoriaId: "cat-snacks" } })).toBe(2);
+  });
+});
+
+describe("Producto sin categoría (decisión 33)", () => {
+  const entrada = (nombre: string, categoriaId: string | null) => ({
+    categoriaId,
+    nombre,
+    sku: null,
+    codigoBarras: null,
+    unidad: "UNIDAD",
+    precioHuesped: 350,
+    precioPublico: 400,
+    costo: null,
+    controlaStock: true,
+    stockMinimo: null,
+    stockOptimo: null,
+    activo: true,
+  });
+
+  it("va a «Sin categoría», que se crea una sola vez y se puede cambiar después", async () => {
+    const crear = async (nombre: string) => {
+      const r = await e.llamar("POST", RUTAS.productos, admin, entrada(nombre, null));
+      expect(r.statusCode).toBe(201);
+      return ProductoSchema.parse(r.json());
+    };
+    const agua = await crear("Agua");
+    const galleta = await crear("Galleta");
+    const sinCategoria = await e.prisma.categoriaProducto.findUniqueOrThrow({ where: { nombre: NOMBRE_SIN_CATEGORIA } });
+    expect([agua.categoriaId, galleta.categoriaId]).toEqual([sinCategoria.id, sinCategoria.id]);
+
+    const r = await e.llamar("PUT", ruta(RUTAS.producto, agua.id), admin, entrada("Agua", "cat-bebidas"));
+    expect(ProductoSchema.parse(r.json()).categoriaId).toBe("cat-bebidas");
+  });
+
+  it("una categoría elegida que no existe sigue siendo un error", async () => {
+    expect((await e.llamar("POST", RUTAS.productos, admin, entrada("Agua", "no-existe"))).statusCode).toBe(404);
   });
 });

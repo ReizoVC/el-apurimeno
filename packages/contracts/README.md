@@ -429,6 +429,13 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       romperlo.
     - Nada de esto va al espejo en la nube: los datos de clientes nunca salen del local.
 
+33. **Producto sin categoría** (`ProductoEntrada.categoriaId` null, `NOMBRE_SIN_CATEGORIA`). Pedido de Reizo el
+    09/12/2026: en una instalación nueva no hay categorías, y obligar a crearlas antes del primer producto confundía.
+    Con `categoriaId` null el servidor guarda el producto en la categoría «Sin categoría», que crea la primera vez (o
+    reutiliza si ya existe con ese nombre). `Producto.categoriaId` sigue siendo obligatorio: no hay migración, los
+    reportes y el POS no cambian, y esa categoría se renombra o elimina como cualquier otra (decisión 28). Cambio
+    compatible: el Dashboard anterior sigue enviando siempre una categoría.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

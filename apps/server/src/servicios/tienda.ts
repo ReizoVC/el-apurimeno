@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   LIMITE_MOVIMIENTOS_INVENTARIO,
+  NOMBRE_SIN_CATEGORIA,
   MILESIMAS_POR_UNIDAD,
   type AccionAuditoria,
   type CategoriaProducto,
@@ -27,6 +28,7 @@ import {
 } from "@apurimeno/domain";
 import { cantidadConUnidad } from "@apurimeno/formato";
 import { exigir } from "../auth.js";
+import type { Transaccion } from "../db.js";
 import { auditar } from "../auditoria.js";
 import { ErrorApi, esViolacionUnica } from "../errores.js";
 import { INCLUIR_TICKET, aCategoria, aMovimientoInventario, aProducto, aTicket, datosTicket } from "../mapeo.js";
@@ -234,8 +236,22 @@ export async function eliminarCategoria(ctx: ContextoServicio, id: string, mover
   });
 }
 
+/**
+ * Categoría del producto (decisión 33): la elegida o, sin ninguna, «Sin categoría», que se crea la primera vez. Así un
+ * producto se puede dar de alta antes de organizar las categorías, y el modelo sigue exigiendo una.
+ */
+async function categoriaDe(tx: Transaccion, entrada: ProductoEntrada): Promise<string> {
+  if (entrada.categoriaId !== null) return entrada.categoriaId;
+  const existente = await tx.categoriaProducto.findUnique({ where: { nombre: NOMBRE_SIN_CATEGORIA } });
+  if (existente !== null) return existente.id;
+  return (await tx.categoriaProducto.create({ data: { id: randomUUID(), nombre: NOMBRE_SIN_CATEGORIA } })).id;
+}
+
 async function validarProducto(ctx: ContextoServicio, entrada: ProductoEntrada, id: string | null): Promise<void> {
-  if ((await ctx.prisma.categoriaProducto.findUnique({ where: { id: entrada.categoriaId } })) === null) {
+  if (
+    entrada.categoriaId !== null &&
+    (await ctx.prisma.categoriaProducto.findUnique({ where: { id: entrada.categoriaId } })) === null
+  ) {
     throw noEncontrado("La categoría");
   }
   if (entrada.codigoBarras !== null) {
@@ -262,7 +278,8 @@ async function validarProducto(ctx: ContextoServicio, entrada: ProductoEntrada, 
 export async function crearProducto(ctx: ContextoServicio, entrada: ProductoEntrada): Promise<Producto> {
   await validarProducto(ctx, entrada, null);
   return ctx.prisma.$transaction(async (tx) => {
-    const producto = aProducto(await tx.producto.create({ data: { id: randomUUID(), ...entrada, stock: 0 } }));
+    const categoriaId = await categoriaDe(tx, entrada);
+    const producto = aProducto(await tx.producto.create({ data: { id: randomUUID(), ...entrada, categoriaId, stock: 0 } }));
     await auditar(
       tx,
       { usuarioId: ctx.usuario.id, accion: "PRODUCTO_CREADO", tipoEntidad: "PRODUCTO", entidadId: producto.id, valorNuevo: producto },
@@ -288,7 +305,8 @@ export async function editarProducto(ctx: ContextoServicio, id: string, entrada:
         throw new ErrorApi("VALIDACION", "unidad: el producto ya tiene movimientos o ventas; para venderlo en otra unidad, cree un producto nuevo.");
       }
     }
-    const producto = aProducto(await tx.producto.update({ where: { id }, data: entrada }));
+    const categoriaId = await categoriaDe(tx, entrada);
+    const producto = aProducto(await tx.producto.update({ where: { id }, data: { ...entrada, categoriaId } }));
     await auditar(
       tx,
       {

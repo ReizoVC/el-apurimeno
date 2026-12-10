@@ -362,13 +362,17 @@ export type CategoriaProductoEntrada = z.infer<typeof CategoriaProductoEntradaSc
 export const EliminarCategoriaConsultaSchema = z.object({ moverA: IdSchema.optional() }).strict();
 export type EliminarCategoriaConsulta = z.infer<typeof EliminarCategoriaConsultaSchema>;
 
+/** Categoría que recibe los productos dados de alta sin categoría (decisión 33). El servidor la crea si falta. */
+export const NOMBRE_SIN_CATEGORIA = "Sin categoría";
+
 /**
  * Alta o edición de un producto (RF-53, decisión 31). El stock no se edita aquí: solo cambia con movimientos de
  * kardex. La unidad solo se puede cambiar mientras el producto no tenga movimientos ni ventas.
+ * `categoriaId` null: el producto va a la categoría `NOMBRE_SIN_CATEGORIA` (decisión 33).
  */
 export const ProductoEntradaSchema = z
   .object({
-    categoriaId: IdSchema,
+    categoriaId: IdSchema.nullable(),
     nombre: TextoRequeridoSchema,
     sku: TextoRequeridoSchema.max(40).nullable(),
     codigoBarras: TextoRequeridoSchema.nullable(),

@@ -56,6 +56,7 @@ export const AccionAuditoriaSchema = z.enum([
   "CLIENTE_VETADO",
   "CLIENTE_VETO_RETIRADO",
   "INGRESO_CLIENTE_VETADO_AUTORIZADO",
+  "CLIENTE_ELIMINADO",
 ]);
 export type AccionAuditoria = z.infer<typeof AccionAuditoriaSchema>;
 export const AccionAuditoria = AccionAuditoriaSchema.enum;
@@ -69,6 +70,7 @@ export const ACCIONES_CON_MOTIVO: readonly AccionAuditoria[] = [
   "STOCK_SALIDA",
   "CLIENTE_VETADO",
   "CLIENTE_VETO_RETIRADO",
+  "CLIENTE_ELIMINADO",
 ];
 
 export const TipoEntidadAuditadaSchema = z.enum([

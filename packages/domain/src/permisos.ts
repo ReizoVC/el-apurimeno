@@ -45,6 +45,7 @@ export const PERMISO_POR_OPERACION = {
   GESTIONAR_PRECIO_ESPECIAL: "client_pricing.manage",
   /** Vetar o quitar el veto a un cliente (decisión 35). */
   VETAR_CLIENTE: "client_pricing.manage",
+  ELIMINAR_CLIENTE: "client_pricing.manage",
   VENDER: "sales.sell",
   REPONER_INVENTARIO: "inventory.manage",
   REGISTRAR_SALIDA_STOCK: "inventory.manage",

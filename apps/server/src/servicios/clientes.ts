@@ -2,10 +2,18 @@ import type {
   Cliente,
   ClienteEntrada,
   CrearPrecioEspecialEntrada,
+  EliminarClienteEntrada,
   PrecioEspecialCliente,
   VetoClienteEntrada,
 } from "@apurimeno/contracts";
-import { ErrorNegocio, crearPrecioEspecial, editarPrecioEspecial, quitarVetoCliente, vetarCliente } from "@apurimeno/domain";
+import {
+  ErrorNegocio,
+  crearPrecioEspecial,
+  editarPrecioEspecial,
+  exigirClienteEliminable,
+  quitarVetoCliente,
+  vetarCliente,
+} from "@apurimeno/domain";
 import { auditar } from "../auditoria.js";
 import type { Transaccion } from "../db.js";
 import { ErrorApi, esViolacionUnica } from "../errores.js";
@@ -92,6 +100,33 @@ export async function vetoClienteServicio(ctx: ContextoServicio, id: string, ent
       ctx.ahora,
     );
     return actualizado;
+  });
+}
+
+/**
+ * Elimina un cliente sin alquileres, con sus precios especiales (decisión 36). La auditoría guarda lo que se borró.
+ */
+export async function eliminarClienteServicio(ctx: ContextoServicio, id: string, entrada: EliminarClienteEntrada): Promise<void> {
+  await ctx.prisma.$transaction(async (tx) => {
+    const fila = await tx.cliente.findUnique({ where: { id }, include: { preciosEspeciales: true } });
+    if (fila === null) throw noEncontrado("El cliente");
+    const motivo = exigirClienteEliminable(await tx.alquiler.count({ where: { clienteId: id } }), entrada.motivo);
+    const { preciosEspeciales, ...cliente } = fila;
+    await tx.precioEspecialCliente.deleteMany({ where: { clienteId: id } });
+    await tx.cliente.delete({ where: { id } });
+    await auditar(
+      tx,
+      {
+        usuarioId: ctx.usuario.id,
+        accion: "CLIENTE_ELIMINADO",
+        tipoEntidad: "CLIENTE",
+        entidadId: id,
+        valorPrevio: { cliente: aCliente(cliente), preciosEspeciales: preciosEspeciales.map(aPrecioEspecial) },
+        valorNuevo: null,
+        motivo,
+      },
+      ctx.ahora,
+    );
   });
 }
 

@@ -650,6 +650,10 @@ export type ClienteEntrada = z.infer<typeof ClienteEntradaSchema>;
 export const VetoClienteEntradaSchema = z.object({ vetado: z.boolean(), motivo: z.string() }).strict();
 export type VetoClienteEntrada = z.infer<typeof VetoClienteEntradaSchema>;
 
+/** Eliminar un cliente sin alquileres (`DELETE /clientes/:id`), con motivo obligatorio (decisión 36). */
+export const EliminarClienteEntradaSchema = z.object({ motivo: z.string() }).strict();
+export type EliminarClienteEntrada = z.infer<typeof EliminarClienteEntradaSchema>;
+
 /** Alta de precio especial (RF-16). Si la combinación ya existe responde CLIENT_ROOM_PRICE_ALREADY_EXISTS. */
 export const CrearPrecioEspecialEntradaSchema = z
   .object({ habitacionId: IdSchema, precio: CentimosSchema })

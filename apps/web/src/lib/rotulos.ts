@@ -124,6 +124,7 @@ export const ACCION: Record<AccionAuditoria, string> = {
   ACTUALIZACION_INICIADA: "Actualización del sistema iniciada",
   CLIENTE_VETADO: "Cliente vetado",
   CLIENTE_VETO_RETIRADO: "Veto de cliente retirado",
+  CLIENTE_ELIMINADO: "Cliente eliminado",
   INGRESO_CLIENTE_VETADO_AUTORIZADO:
     "Ingreso de cliente vetado con autorización",
 };

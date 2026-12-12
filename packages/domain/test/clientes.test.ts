@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crearPrecioEspecial, editarPrecioEspecial, exigirIngresoPermitido, quitarVetoCliente, resolverPrecioHabitacion, vetarCliente } from "../src/index.js";
+import { crearPrecioEspecial, editarPrecioEspecial, exigirClienteEliminable, exigirIngresoPermitido, quitarVetoCliente, resolverPrecioHabitacion, vetarCliente } from "../src/index.js";
 import { contexto, en, habitacion } from "./fixtures.js";
 
 const codigo = (c: string) => expect.objectContaining({ codigo: c });
@@ -62,5 +62,13 @@ describe("Clientes vetados (decisión 35)", () => {
     expect(() => exigirIngresoPermitido(vetada, true)).not.toThrow();
     expect(() => exigirIngresoPermitido(ana, false)).not.toThrow();
     expect(() => exigirIngresoPermitido(null, false)).not.toThrow();
+  });
+});
+
+describe("exigirClienteEliminable (decisión 36)", () => {
+  it("sin alquileres devuelve el motivo limpio; con alquileres o sin motivo, no", () => {
+    expect(exigirClienteEliminable(0, "  Registrado para probar ")).toBe("Registrado para probar");
+    expect(() => exigirClienteEliminable(0, " ")).toThrow(expect.objectContaining({ codigo: "REASON_REQUIRED" }));
+    expect(() => exigirClienteEliminable(2, "x")).toThrow(expect.objectContaining({ codigo: "CLIENT_HAS_RENTALS", message: expect.stringContaining("2 alquileres") }));
   });
 });

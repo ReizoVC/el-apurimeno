@@ -441,6 +441,17 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     (`client_pricing.manage`, decisión 32): son los mismos datos, más completos, y el cajero sigue sin acceso. Incluye
     los nombres de los usuarios y de los métodos de pago que aparecen, porque ese permiso no da acceso a la lista de
     usuarios ni a la configuración. Solo lectura y sin auditoría, igual que el historial. Cambio aditivo.
+35. **Clientes vetados** (`Cliente.veto`, `PUT /clientes/:id/veto`, `INGRESO_CLIENTE_VETADO`, `CLIENT_BANNED`). Pedido
+    de Reizo el 12/12/2026: marcar a los clientes que rompen cosas para que no vuelvan a entrar, salvo que él lo
+    autorice.
+    - **Vetar y quitar el veto:** con `client_pricing.manage` y motivo obligatorio en los dos casos; queda en la
+      auditoría (`CLIENTE_VETADO`, `CLIENTE_VETO_RETIRADO`). Una sola ruta con `vetado: true/false`.
+    - **Ingreso:** con un cliente vetado, el servidor rechaza con `CLIENT_BANNED` salvo que el ingreso traiga un código
+      `INGRESO_CLIENTE_VETADO` de un Administrador. El código se consume con el ticket del ingreso, igual que una
+      anulación, y queda `INGRESO_CLIENTE_VETADO_AUTORIZADO` en la auditoría.
+    - **Solo protege si el cliente se identifica:** si da otro nombre o no se identifica, el sistema no lo reconoce.
+    - **Compatibilidad:** `veto` vale null si no llega, pero un POS anterior, estricto, rechaza un cliente con el campo
+      nuevo: el POS y el servidor se actualizan juntos, como hace la actualización remota.
 
 ## Decisiones pendientes que afectan el contrato
 

@@ -59,7 +59,7 @@ describe("Clientes (CU-09, RF-34)", () => {
   it("editar corrige los datos del cliente", async () => {
     const id = await crearCliente(cajero, null, "Juan");
     const r = await e.llamar("PUT", ruta(RUTAS.cliente, id), cajero, { documento: "45678912", nombre: "Juan Pérez" });
-    expect(ClienteSchema.parse(r.json())).toEqual({ id, documento: "45678912", nombre: "Juan Pérez" });
+    expect(ClienteSchema.parse(r.json())).toEqual({ id, documento: "45678912", nombre: "Juan Pérez", veto: null });
     expect((await e.llamar("PUT", ruta(RUTAS.cliente, "no-existe"), cajero, { documento: null, nombre: "x" })).statusCode).toBe(404);
   });
 });

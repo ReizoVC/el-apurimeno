@@ -226,6 +226,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `POST /habitaciones/:id/bloqueo`, `POST /habitaciones/:id/reactivacion` | `BLOQUEAR_O_REACTIVAR_HABITACION` | — |
 | `GET /clientes?q=` | `BUSCAR_CLIENTE` o `GESTIONAR_PRECIO_ESPECIAL` | — |
 | `POST /clientes`, `PUT /clientes/:id` | `REGISTRAR_CLIENTE` o `GESTIONAR_PRECIO_ESPECIAL` | — |
+| `PUT /clientes/:id/veto` | `VETAR_CLIENTE` | — |
 | `GET`/`POST /clientes/:id/precios-especiales` | `GESTIONAR_PRECIO_ESPECIAL` | — |
 | `PUT`/`DELETE /clientes/:id/precios-especiales/:habitacionId` | `GESTIONAR_PRECIO_ESPECIAL` | — |
 | `GET /usuarios`, `POST /usuarios`, `PUT /usuarios/:id` | `GESTIONAR_USUARIOS` | — |

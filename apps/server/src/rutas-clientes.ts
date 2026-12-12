@@ -6,6 +6,7 @@ import {
   EditarPrecioEspecialEntradaSchema,
   PrecioEspecialRespuestaSchema,
   RUTAS,
+  VetoClienteEntradaSchema,
 } from "@apurimeno/contracts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PrismaClient } from "./db.js";
@@ -18,6 +19,7 @@ import {
   editarPrecioEspecialServicio,
   eliminarPrecioEspecialServicio,
   listarPreciosEspeciales,
+  vetoClienteServicio,
 } from "./servicios/clientes.js";
 import { creadorContexto } from "./servicios/contexto.js";
 
@@ -44,6 +46,11 @@ export function registrarRutasClientes(app: FastifyInstance, prisma: PrismaClien
 
   app.put(RUTAS.cliente, { config: { operacion: ["REGISTRAR_CLIENTE", "GESTIONAR_PRECIO_ESPECIAL"] } }, async (request: ConId) =>
     ClienteSchema.parse(await editarClienteServicio(ctx(request), request.params.id, validar(ClienteEntradaSchema, request.body))),
+  );
+
+  // Decisión 35: vetar o quitar el veto, con motivo.
+  app.put(RUTAS.vetoCliente, { config: { operacion: "VETAR_CLIENTE" } }, async (request: ConId) =>
+    ClienteSchema.parse(await vetoClienteServicio(ctx(request), request.params.id, validar(VetoClienteEntradaSchema, request.body))),
   );
 
   app.get(RUTAS.preciosEspecialesCliente, { config: { operacion: "GESTIONAR_PRECIO_ESPECIAL" } }, async (request: ConId) =>

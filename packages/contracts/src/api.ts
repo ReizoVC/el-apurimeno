@@ -86,6 +86,8 @@ export const RUTAS = {
   // Clientes y precios especiales (CU-08, CU-09).
   clientes: "/clientes",
   cliente: "/clientes/:id",
+  /** Vetar o quitar el veto a un cliente (decisión 35). */
+  vetoCliente: "/clientes/:id/veto",
   preciosEspecialesCliente: "/clientes/:id/precios-especiales",
   precioEspecialCliente: "/clientes/:id/precios-especiales/:habitacionId",
   // Usuarios (CU-23).
@@ -259,6 +261,8 @@ export type CotizacionIngresoRespuesta = z.infer<typeof CotizacionIngresoRespues
 export const RegistrarIngresoEntradaSchema = CotizarIngresoEntradaSchema.extend({
   ajuste: AjusteEntradaSchema.nullable(),
   pagos: z.array(PagoEntradaSchema).min(1),
+  /** Obligatorio si el cliente está vetado: código `INGRESO_CLIENTE_VETADO` de un Administrador (decisión 35). */
+  codigoAutorizacion: z.string().nullable().optional(),
 }).strict();
 export type RegistrarIngresoEntrada = z.infer<typeof RegistrarIngresoEntradaSchema>;
 
@@ -634,13 +638,17 @@ export type ClientesConsulta = z.infer<typeof ClientesConsultaSchema>;
 
 /** Alta o edición de un cliente: documento, nombre o ambos. */
 export const ClienteEntradaSchema = ClienteSchema.innerType()
-  .omit({ id: true })
+  .omit({ id: true, veto: true })
   .strict()
   .refine((c) => c.documento !== null || c.nombre !== null, {
     path: ["documento"],
     message: "Un cliente necesita documento o nombre.",
   });
 export type ClienteEntrada = z.infer<typeof ClienteEntradaSchema>;
+
+/** Vetar (`vetado: true`) o quitar el veto, con motivo obligatorio en los dos casos (decisión 35). */
+export const VetoClienteEntradaSchema = z.object({ vetado: z.boolean(), motivo: z.string() }).strict();
+export type VetoClienteEntrada = z.infer<typeof VetoClienteEntradaSchema>;
 
 /** Alta de precio especial (RF-16). Si la combinación ya existe responde CLIENT_ROOM_PRICE_ALREADY_EXISTS. */
 export const CrearPrecioEspecialEntradaSchema = z

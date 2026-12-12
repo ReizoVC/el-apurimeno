@@ -168,7 +168,7 @@ export function registrarRutas(
   app.post(RUTAS.registrarIngreso, { config: { operacion: "REGISTRAR_INGRESO" } }, async (request, reply) => {
     const clave = claveIdempotencia(request);
     const entrada = validar(RegistrarIngresoEntradaSchema, request.body);
-    const r = await registrarIngresoServicio(ctx(request), entrada, clave);
+    const r = await registrarIngresoServicio(ctx(request), entrada, clave, secretoCodigos);
     if (!r.repetido) imprimir(r.resultado.ticket.id);
     return RegistrarIngresoRespuestaSchema.parse(responderCobro(reply, r));
   });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   HoraAdicionalSchema,
   type AjusteEntrada,
+  type CodigoAutorizacion,
   type CotizacionHoraAdicionalRespuesta,
   type CotizacionIngresoRespuesta,
   type CotizarIngresoEntrada,
@@ -14,6 +15,8 @@ import {
 import {
   ErrorNegocio,
   aplicarAjustePuntual,
+  exigirIngresoPermitido,
+  validarCodigoAutorizacion,
   armarTicketCobro,
   calcularEstadoTemporal,
   calcularHoraAdicional,
@@ -33,6 +36,7 @@ import { esViolacionUnica } from "../errores.js";
 import {
   INCLUIR_TICKET,
   aAlquiler,
+  aCliente,
   aHabitacion,
   aHoraAdicional,
   aTicket,
@@ -41,6 +45,7 @@ import {
   fecha,
 } from "../mapeo.js";
 import { encolarComprobante } from "../impresion/cola.js";
+import { buscarCodigo, type SecretoCodigos } from "./codigos.js";
 import { construirPagos, siguienteNumeroTicket, unaSolaVez } from "./cobros.js";
 import { contextoDominio, noEncontrado, parametrosVigentes, type ContextoServicio } from "./contexto.js";
 import { turnoAbiertoDe } from "./turnos.js";
@@ -118,6 +123,7 @@ export async function registrarIngresoServicio(
   ctx: ContextoServicio,
   entrada: RegistrarIngresoEntrada,
   clave: string,
+  secreto: SecretoCodigos,
 ) {
   return unaSolaVez(
     ctx.prisma,
@@ -130,6 +136,18 @@ export async function registrarIngresoServicio(
           const dominio = contextoDominio(ctx.ahora);
           const turno = await turnoAbiertoDe(tx, ctx.usuario.id);
           const { parametros } = await parametrosVigentes(tx);
+          // Decisión 35: un cliente vetado solo entra con un código INGRESO_CLIENTE_VETADO, que se consume con el ticket.
+          const filaCliente = entrada.clienteId === null ? null : await tx.cliente.findUnique({ where: { id: entrada.clienteId } });
+          const cliente = filaCliente === null ? null : aCliente(filaCliente);
+          const valorCodigo = entrada.codigoAutorizacion?.trim() ? entrada.codigoAutorizacion : null;
+          exigirIngresoPermitido(cliente, valorCodigo !== null);
+          let codigoVeto: CodigoAutorizacion | null = null;
+          if (cliente?.veto != null) {
+            const encontrado = await buscarCodigo(tx, secreto, valorCodigo);
+            if (encontrado === null) throw new ErrorNegocio("AUTH_CODE_INVALID");
+            validarCodigoAutorizacion(encontrado.codigo, encontrado.valorIngresado, "INGRESO_CLIENTE_VETADO", ctx.ahora.toISOString());
+            codigoVeto = encontrado.codigo;
+          }
           const ingreso = iniciarAlquiler(
             {
               habitacion: await leerHabitacion(tx, entrada.habitacionId),
@@ -164,6 +182,24 @@ export async function registrarIngresoServicio(
           await tx.alquiler.create({ data: datosAlquiler(ingreso.alquiler) });
           await tx.ticket.create({ data: datosTicket(ticket, clave) });
           await encolarComprobante(tx, ticket.id, false, ctx.ahora, randomUUID());
+          if (codigoVeto !== null && cliente?.veto != null) {
+            const consumido = await tx.codigoAutorizacion.updateMany({
+              where: { id: codigoVeto.id, usadoEn: null },
+              data: { usadoEn: ctx.ahora, usadoPorId: ctx.usuario.id, ticketId: ticket.id },
+            });
+            if (consumido.count === 0) throw new ErrorNegocio("AUTH_CODE_INVALID");
+            await auditar(
+              tx,
+              {
+                usuarioId: ctx.usuario.id,
+                accion: "INGRESO_CLIENTE_VETADO_AUTORIZADO",
+                tipoEntidad: "ALQUILER",
+                entidadId: ingreso.alquiler.id,
+                valorNuevo: { clienteId: cliente.id, veto: cliente.veto, codigoAutorizacionId: codigoVeto.id, ticketId: ticket.id },
+              },
+              ctx.ahora,
+            );
+          }
 
           await auditar(
             tx,

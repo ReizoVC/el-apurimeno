@@ -52,6 +52,10 @@ export const AccionAuditoriaSchema = z.enum([
   "RESPALDO_MANUAL",
   /** Alguien pulsó "Actualizar" en el Dashboard (decisión 30). Las órdenes por SSH no pasan por el servidor. */
   "ACTUALIZACION_INICIADA",
+  /** Decisión 35: vetar a un cliente, quitarle el veto, y dejarlo entrar con un código de autorización. */
+  "CLIENTE_VETADO",
+  "CLIENTE_VETO_RETIRADO",
+  "INGRESO_CLIENTE_VETADO_AUTORIZADO",
 ]);
 export type AccionAuditoria = z.infer<typeof AccionAuditoriaSchema>;
 export const AccionAuditoria = AccionAuditoriaSchema.enum;
@@ -63,6 +67,8 @@ export const ACCIONES_CON_MOTIVO: readonly AccionAuditoria[] = [
   "TICKET_ANULADO",
   "MOVIMIENTO_CAJA_REGISTRADO",
   "STOCK_SALIDA",
+  "CLIENTE_VETADO",
+  "CLIENTE_VETO_RETIRADO",
 ];
 
 export const TipoEntidadAuditadaSchema = z.enum([
@@ -156,15 +162,17 @@ export const CodigoAutorizacionSchema = z
     if (generado !== null && expira !== null && expira <= generado) {
       problema(ctx, ["expiraEn"], "expiraEn debe ser posterior a generadoEn.");
     }
-    // El uso se registra junto: quién, cuándo y sobre qué (el ticket anulado o el turno cuyo cierre habilitó).
-    const destino = c.operacion === "ANULAR_TICKET" ? c.ticketId : c.turnoId;
-    const otro = c.operacion === "ANULAR_TICKET" ? c.turnoId : c.ticketId;
+    // El uso se registra junto: quién, cuándo y sobre qué (el ticket anulado o el del ingreso que habilitó, o el turno
+    // cuyo cierre habilitó).
+    const sobreTicket = c.operacion !== "REINTENTAR_CIERRE_TURNO";
+    const destino = sobreTicket ? c.ticketId : c.turnoId;
+    const otro = sobreTicket ? c.turnoId : c.ticketId;
     const usado = [c.usadoEn, c.usadoPorId, destino].map((v) => v !== null);
     if (usado.some(Boolean) && !usado.every(Boolean)) {
-      problema(ctx, ["usadoEn"], `usadoEn, usadoPorId y ${c.operacion === "ANULAR_TICKET" ? "ticketId" : "turnoId"} se registran juntos.`);
+      problema(ctx, ["usadoEn"], `usadoEn, usadoPorId y ${sobreTicket ? "ticketId" : "turnoId"} se registran juntos.`);
     }
     if (otro !== null) {
-      problema(ctx, [c.operacion === "ANULAR_TICKET" ? "turnoId" : "ticketId"], `Un código ${c.operacion} no se usa sobre esa entidad.`);
+      problema(ctx, [sobreTicket ? "turnoId" : "ticketId"], `Un código ${c.operacion} no se usa sobre esa entidad.`);
     }
     const uso = c.usadoEn === null ? null : milisegundos(c.usadoEn);
     if (uso !== null && generado !== null && expira !== null && (uso < generado || uso > expira)) {

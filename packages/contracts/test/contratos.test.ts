@@ -370,6 +370,11 @@ describe("Clientes, usuarios y permisos", () => {
   it("un cliente necesita documento o nombre", () => {
     expect(ClienteSchema.safeParse({ id: "c1", documento: "12345678", nombre: null }).success).toBe(true);
     expect(ClienteSchema.safeParse({ id: "c1", documento: null, nombre: null }).success).toBe(false);
+    // Decisión 35: sin `veto` se lee como no vetado; con veto, el motivo es obligatorio.
+    expect(ClienteSchema.parse({ id: "c1", documento: "1", nombre: null }).veto).toBeNull();
+    const veto = { motivo: "Rompió la TV", vetadoEn: "2026-12-12T18:00:00.000Z", vetadoPorId: "admin-1" };
+    expect(ClienteSchema.safeParse({ id: "c1", documento: "1", nombre: null, veto }).success).toBe(true);
+    expect(ClienteSchema.safeParse({ id: "c1", documento: "1", nombre: null, veto: { ...veto, motivo: "" } }).success).toBe(false);
   });
 
   it("las credenciales no pasan por el contrato", () => {

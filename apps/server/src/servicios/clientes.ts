@@ -3,8 +3,9 @@ import type {
   ClienteEntrada,
   CrearPrecioEspecialEntrada,
   PrecioEspecialCliente,
+  VetoClienteEntrada,
 } from "@apurimeno/contracts";
-import { ErrorNegocio, crearPrecioEspecial, editarPrecioEspecial } from "@apurimeno/domain";
+import { ErrorNegocio, crearPrecioEspecial, editarPrecioEspecial, quitarVetoCliente, vetarCliente } from "@apurimeno/domain";
 import { auditar } from "../auditoria.js";
 import type { Transaccion } from "../db.js";
 import { ErrorApi, esViolacionUnica } from "../errores.js";
@@ -35,7 +36,7 @@ export async function buscarClientes(ctx: ContextoServicio, q: string | undefine
  * precio especial (CU-08). No se audita: §23.1 no lo pide y no mueve dinero ni cambia permisos.
  */
 export async function crearClienteServicio(ctx: ContextoServicio, entrada: ClienteEntrada): Promise<Cliente> {
-  const cliente = { id: contextoDominio(ctx.ahora).generarId(), ...entrada };
+  const cliente = { id: contextoDominio(ctx.ahora).generarId(), documento: entrada.documento, nombre: entrada.nombre };
   try {
     return aCliente(await ctx.prisma.cliente.create({ data: cliente }));
   } catch (error) {
@@ -53,6 +54,45 @@ export async function editarClienteServicio(ctx: ContextoServicio, id: string, e
     if (esViolacionUnica(error)) throw documentoRepetido();
     throw error;
   }
+}
+
+/** Vetar o quitar el veto a un cliente (decisión 35), con motivo y en la auditoría. */
+export async function vetoClienteServicio(ctx: ContextoServicio, id: string, entrada: VetoClienteEntrada): Promise<Cliente> {
+  return ctx.prisma.$transaction(async (tx) => {
+    const fila = await tx.cliente.findUnique({ where: { id } });
+    if (fila === null) throw noEncontrado("El cliente");
+    const previo = aCliente(fila);
+    const { cliente, motivo } = entrada.vetado
+      ? (() => {
+          const vetado = vetarCliente(previo, entrada.motivo, ctx.usuario.id, ctx.ahora.toISOString());
+          return { cliente: vetado, motivo: vetado.veto!.motivo };
+        })()
+      : quitarVetoCliente(previo, entrada.motivo);
+    const actualizado = aCliente(
+      await tx.cliente.update({
+        where: { id },
+        data: {
+          vetoMotivo: cliente.veto?.motivo ?? null,
+          vetadoEn: cliente.veto === null ? null : new Date(cliente.veto.vetadoEn),
+          vetadoPorId: cliente.veto?.vetadoPorId ?? null,
+        },
+      }),
+    );
+    await auditar(
+      tx,
+      {
+        usuarioId: ctx.usuario.id,
+        accion: entrada.vetado ? "CLIENTE_VETADO" : "CLIENTE_VETO_RETIRADO",
+        tipoEntidad: "CLIENTE",
+        entidadId: id,
+        valorPrevio: previo.veto,
+        valorNuevo: actualizado.veto,
+        motivo,
+      },
+      ctx.ahora,
+    );
+    return actualizado;
+  });
 }
 
 // --- Precios especiales (CU-08; RF-16 a RF-18; RN-14 a RN-16) ---

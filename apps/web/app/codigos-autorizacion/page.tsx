@@ -54,7 +54,7 @@ export default function CodigosAutorizacion() {
     <>
       <Encabezado
         titulo="Códigos de autorización"
-        descripcion="Para anular un cobro o reintentar un cierre de turno. Cada código sirve una sola vez y solo para lo que se eligió."
+        descripcion="Para anular un cobro, reintentar un cierre de turno o dejar entrar a un cliente vetado. Cada código sirve una sola vez y solo para lo que se eligió."
       />
       {error !== null && (
         <Aviso tipo="error" onCerrar={() => setError(null)}>

@@ -14,6 +14,8 @@ export const CodigoErrorNegocioSchema = z.enum([
   "ADJUSTMENT_BELOW_MINIMUM",
   "INSUFFICIENT_STOCK",
   "TICKET_ALREADY_VOIDED",
+  // Decisión 35: el cliente está vetado y el ingreso no trae un código de autorización.
+  "CLIENT_BANNED",
   "AUTH_CODE_INVALID",
   // RN-32: ningún cobro sin turno de caja abierto.
   "SHIFT_NOT_OPEN",
@@ -42,6 +44,7 @@ export const MENSAJE_ERROR_NEGOCIO: Readonly<Record<CodigoErrorNegocio, string>>
     "El ajuste no puede ser menor al precio que corresponde automáticamente.",
   INSUFFICIENT_STOCK: "No hay stock suficiente del producto.",
   TICKET_ALREADY_VOIDED: "Este ticket ya fue anulado.",
+  CLIENT_BANNED: "Este cliente está vetado: solo puede entrar con un código de autorización de un Administrador.",
   AUTH_CODE_INVALID: "El código de autorización es incorrecto, venció o ya fue utilizado.",
   SHIFT_NOT_OPEN: "No hay un turno de caja abierto.",
   RENTAL_NOT_OPEN: "El alquiler ya no está abierto.",

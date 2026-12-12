@@ -1,5 +1,11 @@
-import { LIMITE_HISTORIAL_ALQUILERES, type Cliente, type FilaHistorialAlquiler, type HistorialAlquileresConsulta } from "@apurimeno/contracts";
-import { aAlquiler, aCliente } from "../mapeo.js";
+import {
+  LIMITE_HISTORIAL_ALQUILERES,
+  type Cliente,
+  type DetalleAlquiler,
+  type FilaHistorialAlquiler,
+  type HistorialAlquileresConsulta,
+} from "@apurimeno/contracts";
+import { INCLUIR_TICKET, aAlquiler, aCliente, aHoraAdicional, aTicket } from "../mapeo.js";
 import { noEncontrado, type ContextoServicio } from "./contexto.js";
 
 /**
@@ -45,4 +51,40 @@ export async function historialAlquileresServicio(
     tickets: fila.tickets,
     registradoPorNombre: fila.turno.usuario.nombreUsuario,
   }));
+}
+
+/**
+ * Todo un alquiler (decisión 34): estancia, horas adicionales y cobros completos, con los nombres de usuarios y métodos
+ * de pago que aparecen. Solo lectura; la ruta exige el mismo permiso que el historial.
+ */
+export async function detalleAlquilerServicio(ctx: ContextoServicio, alquilerId: string): Promise<DetalleAlquiler> {
+  const fila = await ctx.prisma.alquiler.findUnique({
+    where: { id: alquilerId },
+    include: {
+      habitacion: { select: { numero: true } },
+      cliente: true,
+      turno: { select: { usuario: { select: { nombreUsuario: true } } } },
+      horasAdicionales: { orderBy: { creadoEn: "asc" } },
+      tickets: { include: INCLUIR_TICKET, orderBy: { numero: "asc" } },
+    },
+  });
+  if (fila === null) throw noEncontrado("El alquiler");
+  const tickets = fila.tickets.map(aTicket);
+  const idsUsuario = new Set([...tickets.map((t) => t.creadoPorId), ...fila.horasAdicionales.map((h) => h.creadoPorId)]);
+  if (fila.cerradoPorId !== null) idsUsuario.add(fila.cerradoPorId);
+  const idsMetodo = new Set(tickets.flatMap((t) => t.pagos.map((p) => p.metodoPagoId)));
+  const [usuarios, metodos] = await Promise.all([
+    ctx.prisma.usuario.findMany({ where: { id: { in: [...idsUsuario] } }, select: { id: true, nombreUsuario: true } }),
+    ctx.prisma.metodoPago.findMany({ where: { id: { in: [...idsMetodo] } }, select: { id: true, nombre: true } }),
+  ]);
+  return {
+    alquiler: aAlquiler(fila),
+    habitacionNumero: fila.habitacion.numero,
+    cliente: fila.cliente === null ? null : aCliente(fila.cliente),
+    registradoPorNombre: fila.turno.usuario.nombreUsuario,
+    horasAdicionales: fila.horasAdicionales.map(aHoraAdicional),
+    tickets,
+    nombresUsuario: Object.fromEntries(usuarios.map((u) => [u.id, u.nombreUsuario])),
+    nombresMetodoPago: Object.fromEntries(metodos.map((m) => [m.id, m.nombre])),
+  };
 }

@@ -56,6 +56,8 @@ export const RUTAS = {
   historialAlquileres: "/alquileres/historial",
   /** Quién ocupa la habitación, solo mientras el alquiler está abierto (decisión 32). */
   clienteDeAlquiler: "/alquileres/:id/cliente",
+  /** Todo un alquiler: estancia, horas adicionales y cobros completos (decisión 34). Mismo permiso que el historial. */
+  detalleAlquiler: "/alquileres/:id/detalle",
   categoriasProducto: "/categorias-producto",
   categoriaProducto: "/categorias-producto/:id",
   productos: "/productos",
@@ -346,6 +348,26 @@ export const FilaHistorialAlquilerSchema = z
   })
   .strict();
 export type FilaHistorialAlquiler = z.infer<typeof FilaHistorialAlquilerSchema>;
+
+/**
+ * Detalle de un alquiler (decisión 34): lo de su fila del historial, más las horas adicionales y los tickets completos,
+ * con líneas, pagos, ajuste y anulación. Trae los nombres de los usuarios y de los métodos de pago que aparecen, porque
+ * quien lo consulta puede no tener acceso a usuarios ni a la configuración.
+ */
+export const DetalleAlquilerSchema = z
+  .object({
+    alquiler: AlquilerSchema,
+    habitacionNumero: TextoRequeridoSchema,
+    cliente: ClienteSchema.nullable(),
+    registradoPorNombre: TextoRequeridoSchema,
+    horasAdicionales: z.array(HoraAdicionalSchema),
+    /** Del más antiguo al más nuevo; incluye los compensatorios de las anulaciones. */
+    tickets: z.array(TicketSchema),
+    nombresUsuario: z.record(IdSchema, TextoRequeridoSchema),
+    nombresMetodoPago: z.record(IdSchema, TextoRequeridoSchema),
+  })
+  .strict();
+export type DetalleAlquiler = z.infer<typeof DetalleAlquilerSchema>;
 
 export const SalidaSinPagoEntradaSchema = z.object({ motivo: z.string() }).strict();
 export type SalidaSinPagoEntrada = z.infer<typeof SalidaSinPagoEntradaSchema>;

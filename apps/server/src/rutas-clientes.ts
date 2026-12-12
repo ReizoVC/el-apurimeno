@@ -3,6 +3,7 @@ import {
   ClienteSchema,
   ClientesConsultaSchema,
   CrearPrecioEspecialEntradaSchema,
+  EliminarClienteEntradaSchema,
   EditarPrecioEspecialEntradaSchema,
   PrecioEspecialRespuestaSchema,
   RUTAS,
@@ -17,6 +18,7 @@ import {
   crearPrecioEspecialServicio,
   editarClienteServicio,
   editarPrecioEspecialServicio,
+  eliminarClienteServicio,
   eliminarPrecioEspecialServicio,
   listarPreciosEspeciales,
   vetoClienteServicio,
@@ -52,6 +54,12 @@ export function registrarRutasClientes(app: FastifyInstance, prisma: PrismaClien
   app.put(RUTAS.vetoCliente, { config: { operacion: "VETAR_CLIENTE" } }, async (request: ConId) =>
     ClienteSchema.parse(await vetoClienteServicio(ctx(request), request.params.id, validar(VetoClienteEntradaSchema, request.body))),
   );
+
+  // Decisión 36: eliminar un cliente sin alquileres, con motivo.
+  app.delete(RUTAS.cliente, { config: { operacion: "ELIMINAR_CLIENTE" } }, async (request: ConId, reply) => {
+    await eliminarClienteServicio(ctx(request), request.params.id, validar(EliminarClienteEntradaSchema, request.body));
+    return reply.status(204).send();
+  });
 
   app.get(RUTAS.preciosEspecialesCliente, { config: { operacion: "GESTIONAR_PRECIO_ESPECIAL" } }, async (request: ConId) =>
     PrecioEspecialRespuestaSchema.array().parse(await listarPreciosEspeciales(ctx(request), request.params.id)),

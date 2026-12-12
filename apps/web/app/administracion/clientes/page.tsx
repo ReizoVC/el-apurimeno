@@ -157,6 +157,21 @@ export default function Clientes() {
                 cliente={seleccionado}
               />
             )}
+            {seleccionado !== "nuevo" && (
+              <EliminarCliente
+                key={`eliminar-${seleccionado.id}`}
+                cliente={seleccionado}
+                onEliminado={(c) => {
+                  setAviso({
+                    tipo: "exito",
+                    texto: `Cliente eliminado: ${nombreDe(c)}.`,
+                  });
+                  setSeleccionado(null);
+                  void resultados.recargar();
+                }}
+                onError={(texto) => setAviso({ tipo: "error", texto })}
+              />
+            )}
           </div>
         )}
       </div>
@@ -526,6 +541,93 @@ function VetoCliente({
         >
           {vetado ? "Quitar veto" : "Vetar"}
         </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Eliminar un cliente (decisión 36): solo si no tiene alquileres. Pide motivo y una confirmación, porque no se
+ * puede deshacer; queda en la auditoría.
+ */
+function EliminarCliente({
+  cliente,
+  onEliminado,
+  onError,
+}: {
+  cliente: Cliente;
+  onEliminado: (c: Cliente) => void;
+  onError: (texto: string) => void;
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+
+  const eliminar = async () => {
+    setEnviando(true);
+    try {
+      await servidor.eliminarCliente(cliente.id, motivo.trim());
+      onEliminado(cliente);
+    } catch (e) {
+      onError(mensajeDe(e));
+      setConfirmando(false);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Eliminar cliente</CardTitle>
+        <CardDescription>
+          Para clientes registrados por error o para probar. Se borran también
+          sus precios especiales. Un cliente con alquileres no se puede
+          eliminar: si no debe volver a entrar, vételo.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <Campo etiqueta="Motivo">
+          <Input
+            className="w-80"
+            value={motivo}
+            onChange={(e) => {
+              setMotivo(e.target.value);
+              setConfirmando(false);
+            }}
+            placeholder="Registrado para probar"
+          />
+        </Campo>
+        {confirmando ? (
+          <>
+            <span className="text-sm text-red-700">
+              ¿Eliminar a {nombreDe(cliente)}? No se puede deshacer.
+            </span>
+            <Button
+              variant="destructive"
+              disabled={enviando}
+              onClick={() => void eliminar()}
+            >
+              {enviando ? "Eliminando…" : "Sí, eliminar"}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={enviando}
+              onClick={() => setConfirmando(false)}
+            >
+              Cancelar
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="outline"
+            className="border-red-300 text-red-700"
+            disabled={motivo.trim() === ""}
+            onClick={() => setConfirmando(true)}
+          >
+            Eliminar cliente
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

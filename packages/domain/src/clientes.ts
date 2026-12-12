@@ -46,6 +46,17 @@ export function quitarVetoCliente(cliente: Cliente, motivo: string): { cliente: 
 }
 
 /**
+ * Eliminar un cliente (decisión 36): solo si no tiene alquileres, que son parte del historial y de los reportes.
+ * Devuelve el motivo, obligatorio, que va a la auditoría.
+ */
+export function exigirClienteEliminable(alquileres: number, motivo: string): string {
+  if (alquileres > 0) {
+    throw new ErrorNegocio("CLIENT_HAS_RENTALS", `Este cliente tiene ${alquileres} alquiler${alquileres === 1 ? "" : "es"} registrado${alquileres === 1 ? "" : "s"} y no se puede eliminar. Si no debe volver a entrar, vételo.`);
+  }
+  return motivoRequerido(motivo);
+}
+
+/**
  * Un cliente vetado no entra sin un código de autorización (decisión 35). `traeCodigo`: el ingreso trae uno; que sea
  * válido lo comprueba `validarCodigoAutorizacion`.
  */

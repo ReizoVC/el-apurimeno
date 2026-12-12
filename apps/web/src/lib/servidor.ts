@@ -231,6 +231,8 @@ export const servidor = {
       vetado,
       motivo,
     }),
+  eliminarCliente: (id: string, motivo: string) =>
+    llamar("DELETE", conId(RUTAS.cliente, id), SIN_CUERPO, { motivo }),
   preciosEspeciales: (clienteId: string) =>
     llamar(
       "GET",

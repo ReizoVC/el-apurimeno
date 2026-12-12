@@ -452,6 +452,14 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Solo protege si el cliente se identifica:** si da otro nombre o no se identifica, el sistema no lo reconoce.
     - **Compatibilidad:** `veto` vale null si no llega, pero un POS anterior, estricto, rechaza un cliente con el campo
       nuevo: el POS y el servidor se actualizan juntos, como hace la actualización remota.
+36. **Eliminar un cliente** (`DELETE /clientes/:id` con `{ motivo }`, `CLIENTE_ELIMINADO`, `CLIENT_HAS_RENTALS`). Pedido
+    de Reizo el 12/12/2026: borrar clientes registrados por error o para probar.
+    - **Solo sin alquileres:** un cliente con alquileres es parte del historial y de los reportes, y no se elimina
+      (`CLIENT_HAS_RENTALS`); si no debe volver a entrar, se veta (decisión 35).
+    - **Con sus precios especiales,** que se borran en la misma transacción.
+    - **Permiso y auditoría:** `client_pricing.manage`, como vetar; motivo obligatorio, y `CLIENTE_ELIMINADO` guarda el
+      cliente y sus precios especiales como valor previo.
+    - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
 
 ## Decisiones pendientes que afectan el contrato
 

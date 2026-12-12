@@ -22,6 +22,7 @@ import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import { SelectorCliente } from "../componentes/SelectorCliente";
+import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { cantidad, hora, soles } from "@apurimeno/formato";
 import { useClaveIdempotencia } from "../lib/idempotencia";
@@ -221,18 +222,16 @@ export function Ingreso({
         )}
       </CardContent>
       <CardFooter className="flex gap-2">
-        <Button
-          className="flex-1"
-          disabled={
-            pago === null ||
-            cotizacion === null ||
-            enviando ||
-            (vetado && codigoVeto.trim() === "")
+        <BotonCobrar
+          total={total}
+          pago={pago}
+          metodos={metodos}
+          deshabilitado={
+            cotizacion === null || (vetado && codigoVeto.trim() === "")
           }
-          onClick={() => void confirmar()}
-        >
-          {enviando ? "Cobrando…" : `Cobrar ${soles(total)}`}
-        </Button>
+          enviando={enviando}
+          onConfirmar={confirmar}
+        />
         <Button variant="outline" onClick={onCancelar}>
           Cancelar
         </Button>

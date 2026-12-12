@@ -114,6 +114,7 @@ enum EstadoTrabajoImpresion {
 enum OperacionAutorizable {
   ANULAR_TICKET
   REINTENTAR_CIERRE_TURNO
+  INGRESO_CLIENTE_VETADO
 }
 
 enum AccionAuditoria {
@@ -159,6 +160,9 @@ enum AccionAuditoria {
   ESPEJO_SINCRONIZADO
   RESPALDO_MANUAL
   ACTUALIZACION_INICIADA
+  CLIENTE_VETADO
+  CLIENTE_VETO_RETIRADO
+  INGRESO_CLIENTE_VETADO_AUTORIZADO
 }
 
 enum TipoEntidadAuditada {
@@ -202,6 +206,10 @@ model Cliente {
   /// Único cuando existe (decisión 17 de contracts); UNIQUE admite varios NULL.
   documento String? @unique
   nombre    String?
+  /// Decisión 35: veto. Los tres van juntos.
+  vetoMotivo  String?
+  vetadoEn    DateTime?
+  vetadoPorId String?
 
   alquileres        Alquiler[]
   preciosEspeciales PrecioEspecialCliente[]

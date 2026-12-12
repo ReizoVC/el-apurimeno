@@ -12,11 +12,19 @@ import { problema } from "./interno.js";
  * El documento es texto libre: el SRS no impone un formato (§21). Si hay documento, es la clave preferida (§32).
  * Estos datos nunca aparecen en un comprobante impreso (RN-38).
  */
+/** Cliente vetado (decisión 35): no entra sin un código de autorización de un Administrador. */
+export const VetoClienteSchema = z
+  .object({ motivo: TextoRequeridoSchema, vetadoEn: FechaISOSchema, vetadoPorId: IdSchema })
+  .strict();
+export type VetoCliente = z.infer<typeof VetoClienteSchema>;
+
 export const ClienteSchema = z
   .object({
     id: IdSchema,
     documento: TextoRequeridoSchema.nullable(),
     nombre: TextoRequeridoSchema.nullable(),
+    /** null si no está vetado. Si falta, se lee como null. */
+    veto: VetoClienteSchema.nullable().default(null),
   })
   .strict()
   .superRefine((c, ctx) => {

@@ -53,10 +53,18 @@ export function SelectorCliente({ cliente, onCambio }: Props) {
   };
 
   if (cliente !== null) {
+    const vetado = cliente.veto !== null;
     return (
-      <div className="flex items-center justify-between rounded-md border bg-background p-2 text-sm">
+      <div
+        className={`flex items-center justify-between rounded-md border p-2 text-sm ${vetado ? "border-red-600 bg-red-50 text-red-800" : "bg-background"}`}
+      >
         <span>
           Cliente: <span className="font-medium">{nombreDe(cliente)}</span>
+          {vetado && (
+            <span className="block font-medium">
+              VETADO: {cliente.veto!.motivo}
+            </span>
+          )}
         </span>
         <Button
           type="button"
@@ -91,10 +99,11 @@ export function SelectorCliente({ cliente, onCambio }: Props) {
                 <li key={c.id}>
                   <button
                     type="button"
-                    className="w-full px-3 py-2 text-left hover:bg-muted"
+                    className={`w-full px-3 py-2 text-left hover:bg-muted ${c.veto !== null ? "font-medium text-red-700" : ""}`}
                     onClick={() => onCambio(c)}
                   >
                     {nombreDe(c)}
+                    {c.veto !== null && " · VETADO"}
                   </button>
                 </li>
               ))}

@@ -273,7 +273,11 @@ export function aRangos(fila: FilaUsuario): Rango[] {
 }
 
 export function aCliente(fila: Db.Cliente): Cliente {
-  return ClienteSchema.parse({ id: fila.id, documento: fila.documento, nombre: fila.nombre });
+  const veto =
+    fila.vetoMotivo === null || fila.vetadoEn === null || fila.vetadoPorId === null
+      ? null
+      : { motivo: fila.vetoMotivo, vetadoEn: iso(fila.vetadoEn), vetadoPorId: fila.vetadoPorId };
+  return ClienteSchema.parse({ id: fila.id, documento: fila.documento, nombre: fila.nombre, veto });
 }
 
 export function aPrecioEspecial(fila: Db.PrecioEspecialCliente): PrecioEspecialCliente {

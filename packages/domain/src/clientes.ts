@@ -1,6 +1,6 @@
-import { PrecioEspecialClienteSchema, type Centimos, type Id, type PrecioEspecialCliente } from "@apurimeno/contracts";
+import { PrecioEspecialClienteSchema, type Centimos, type Cliente, type Id, type PrecioEspecialCliente } from "@apurimeno/contracts";
 import { ErrorNegocio } from "./errores.js";
-import { asegurarCentimos } from "./interno.js";
+import { asegurarCentimos, motivoRequerido } from "./interno.js";
 import type { Contexto } from "./tickets.js";
 
 export interface DatosPrecioEspecial {
@@ -29,4 +29,27 @@ export function crearPrecioEspecial(
 export function editarPrecioEspecial(precioEspecial: PrecioEspecialCliente, precio: Centimos): PrecioEspecialCliente {
   asegurarCentimos(precio, "precio");
   return { ...precioEspecial, precio };
+}
+
+/**
+ * Vetar a un cliente (decisión 35): con motivo, que queda en el cliente y en la auditoría. Vetarlo otra vez reemplaza
+ * el motivo. Que quien lo pide tenga `client_pricing.manage` lo verifica quien llama.
+ */
+export function vetarCliente(cliente: Cliente, motivo: string, vetadoPorId: Id, ahora: string): Cliente {
+  return { ...cliente, veto: { motivo: motivoRequerido(motivo), vetadoEn: ahora, vetadoPorId } };
+}
+
+/** Quitar el veto (decisión 35): también con motivo, que va a la auditoría. */
+export function quitarVetoCliente(cliente: Cliente, motivo: string): { cliente: Cliente; motivo: string } {
+  if (cliente.veto === null) throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El cliente no está vetado.");
+  return { cliente: { ...cliente, veto: null }, motivo: motivoRequerido(motivo) };
+}
+
+/**
+ * Un cliente vetado no entra sin un código de autorización (decisión 35). `traeCodigo`: el ingreso trae uno; que sea
+ * válido lo comprueba `validarCodigoAutorizacion`.
+ */
+export function exigirIngresoPermitido(cliente: Cliente | null, traeCodigo: boolean): void {
+  if (cliente?.veto == null || traeCodigo) return;
+  throw new ErrorNegocio("CLIENT_BANNED", `Este cliente está vetado (${cliente.veto.motivo}). Solo puede entrar con un código de autorización de un Administrador.`);
 }

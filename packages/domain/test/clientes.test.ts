@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crearPrecioEspecial, editarPrecioEspecial, resolverPrecioHabitacion } from "../src/index.js";
+import { crearPrecioEspecial, editarPrecioEspecial, exigirIngresoPermitido, quitarVetoCliente, resolverPrecioHabitacion, vetarCliente } from "../src/index.js";
 import { contexto, en, habitacion } from "./fixtures.js";
 
 const codigo = (c: string) => expect.objectContaining({ codigo: c });
@@ -34,5 +34,33 @@ describe("RF-18 · edición de precio especial", () => {
   it("rechaza un monto negativo", () => {
     const p = crearPrecioEspecial(null, datos, contexto(en("10:00")));
     expect(() => editarPrecioEspecial(p, -1)).toThrow(RangeError);
+  });
+});
+
+describe("Clientes vetados (decisión 35)", () => {
+  const ana = { id: "cli-ana", documento: "12345678", nombre: "Ana", veto: null };
+
+  it("vetar guarda el motivo limpio, quién y cuándo; sin motivo no se puede", () => {
+    expect(vetarCliente(ana, " Rompió la TV ", "admin-1", "2026-12-12T18:00:00.000Z").veto).toEqual({
+      motivo: "Rompió la TV",
+      vetadoEn: "2026-12-12T18:00:00.000Z",
+      vetadoPorId: "admin-1",
+    });
+    expect(() => vetarCliente(ana, "  ", "admin-1", "2026-12-12T18:00:00.000Z")).toThrow(expect.objectContaining({ codigo: "REASON_REQUIRED" }));
+  });
+
+  it("quitar el veto pide motivo y que esté vetado", () => {
+    const vetada = vetarCliente(ana, "Rompió la TV", "admin-1", "2026-12-12T18:00:00.000Z");
+    expect(quitarVetoCliente(vetada, "Pagó el daño")).toEqual({ cliente: ana, motivo: "Pagó el daño" });
+    expect(() => quitarVetoCliente(vetada, "")).toThrow(expect.objectContaining({ codigo: "REASON_REQUIRED" }));
+    expect(() => quitarVetoCliente(ana, "x")).toThrow(expect.objectContaining({ codigo: "INVALID_STATE_TRANSITION" }));
+  });
+
+  it("un vetado solo entra con código; los demás, siempre", () => {
+    const vetada = vetarCliente(ana, "Rompió la TV", "admin-1", "2026-12-12T18:00:00.000Z");
+    expect(() => exigirIngresoPermitido(vetada, false)).toThrow(expect.objectContaining({ codigo: "CLIENT_BANNED", message: expect.stringContaining("Rompió la TV") }));
+    expect(() => exigirIngresoPermitido(vetada, true)).not.toThrow();
+    expect(() => exigirIngresoPermitido(ana, false)).not.toThrow();
+    expect(() => exigirIngresoPermitido(null, false)).not.toThrow();
   });
 });

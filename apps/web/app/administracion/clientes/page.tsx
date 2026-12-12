@@ -31,12 +31,7 @@ import {
   Encabezado,
 } from "../../../src/componentes/comunes";
 import { useCarga } from "../../../src/lib/carga";
-import {
-  aTextoSoles,
-  fechaHora,
-  leerSoles,
-  soles,
-} from "@apurimeno/formato";
+import { aTextoSoles, fechaHora, leerSoles, soles } from "@apurimeno/formato";
 import { mensajeDe, servidor } from "../../../src/lib/servidor";
 import { TablaAlquileres } from "../../../src/componentes/TablaAlquileres";
 
@@ -93,9 +88,14 @@ export default function Clientes() {
                   <button
                     type="button"
                     onClick={() => setSeleccionado(c)}
-                    className={`w-full px-3 py-2 text-left hover:bg-muted ${seleccionado !== "nuevo" && seleccionado?.id === c.id ? "bg-muted font-medium" : ""}`}
+                    className={`w-full px-3 py-2 text-left hover:bg-muted ${seleccionado !== "nuevo" && seleccionado?.id === c.id ? "bg-muted font-medium" : ""} ${c.veto !== null ? "text-red-700" : ""}`}
                   >
                     {nombreDe(c)}
+                    {c.veto !== null && (
+                      <span className="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                        Vetado
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -126,6 +126,24 @@ export default function Clientes() {
               }}
               onError={(texto) => setAviso({ tipo: "error", texto })}
             />
+            {seleccionado !== "nuevo" && (
+              <VetoCliente
+                key={`veto-${seleccionado.id}-${seleccionado.veto?.vetadoEn ?? "no"}`}
+                cliente={seleccionado}
+                onCambio={(c) => {
+                  setAviso({
+                    tipo: "exito",
+                    texto:
+                      c.veto === null
+                        ? `${nombreDe(c)} ya no está vetado.`
+                        : `${nombreDe(c)} quedó vetado.`,
+                  });
+                  setSeleccionado(c);
+                  void resultados.recargar();
+                }}
+                onError={(texto) => setAviso({ tipo: "error", texto })}
+              />
+            )}
             {seleccionado !== "nuevo" && (
               <PreciosEspeciales
                 key={`precios-${seleccionado.id}`}
@@ -445,6 +463,69 @@ function PreciosEspeciales({
             Agregar precio especial
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Veto del cliente (decisión 35 de contracts): vetado, solo entra con un código de autorización. Vetar y quitar el veto
+ * piden motivo, que queda en la auditoría.
+ */
+function VetoCliente({
+  cliente,
+  onCambio,
+  onError,
+}: {
+  cliente: Cliente;
+  onCambio: (c: Cliente) => void;
+  onError: (texto: string) => void;
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const vetado = cliente.veto !== null;
+
+  const guardar = async () => {
+    setEnviando(true);
+    try {
+      onCambio(await servidor.vetoCliente(cliente.id, !vetado, motivo.trim()));
+    } catch (e) {
+      onError(mensajeDe(e));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Card className={vetado ? "border-red-500" : undefined}>
+      <CardHeader>
+        <CardTitle className={vetado ? "text-red-700" : undefined}>
+          {vetado ? "Cliente vetado" : "Vetar cliente"}
+        </CardTitle>
+        <CardDescription>
+          {vetado
+            ? `Desde ${fechaHora(cliente.veto!.vetadoEn)}: ${cliente.veto!.motivo}. Solo entra con un código de autorización "Ingreso de un cliente vetado".`
+            : "Un cliente vetado solo puede entrar con un código de autorización de un Administrador."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <Campo
+          etiqueta={vetado ? "Motivo para quitar el veto" : "Motivo del veto"}
+        >
+          <Input
+            className="w-80"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            placeholder={vetado ? "Pagó el daño" : "Rompió la televisión"}
+          />
+        </Campo>
+        <Button
+          variant={vetado ? "outline" : "destructive"}
+          disabled={enviando || motivo.trim() === ""}
+          onClick={() => void guardar()}
+        >
+          {vetado ? "Quitar veto" : "Vetar"}
+        </Button>
       </CardContent>
     </Card>
   );

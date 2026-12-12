@@ -122,6 +122,10 @@ export const ACCION: Record<AccionAuditoria, string> = {
   ESPEJO_SINCRONIZADO: "Sincronización del espejo",
   RESPALDO_MANUAL: "Copia de respaldo manual",
   ACTUALIZACION_INICIADA: "Actualización del sistema iniciada",
+  CLIENTE_VETADO: "Cliente vetado",
+  CLIENTE_VETO_RETIRADO: "Veto de cliente retirado",
+  INGRESO_CLIENTE_VETADO_AUTORIZADO:
+    "Ingreso de cliente vetado con autorización",
 };
 
 export const ENTIDAD: Record<TipoEntidadAuditada, string> = {
@@ -178,5 +182,10 @@ export const OPERACION_AUTORIZABLE: Record<
     etiqueta: "Reintentar un cierre de turno",
     descripcion:
       "Tras 3 intentos de cierre con diferencia, el cajero necesita un código por cada intento más. Antes de darlo, conviene hablar con el cajero: el conteo no coincide con lo esperado.",
+  },
+  INGRESO_CLIENTE_VETADO: {
+    etiqueta: "Ingreso de un cliente vetado",
+    descripcion:
+      "Para dejar entrar a un cliente vetado. El cajero lo escribe en el ingreso; sirve para un solo ingreso.",
   },
 };

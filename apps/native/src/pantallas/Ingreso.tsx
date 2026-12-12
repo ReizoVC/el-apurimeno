@@ -20,6 +20,7 @@ import {
 import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
+import { Campo } from "../componentes/Campo";
 import { SelectorCliente } from "../componentes/SelectorCliente";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { cantidad, hora, soles } from "@apurimeno/formato";
@@ -58,6 +59,9 @@ export function Ingreso({
   const [pago, setPago] = useState<PagoEntrada | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Decisión 35: código de un Administrador para dejar entrar a un cliente vetado. */
+  const [codigoVeto, setCodigoVeto] = useState("");
+  const vetado = cliente !== null && cliente.veto !== null;
   const [clave, renovarClave] = useClaveIdempotencia();
 
   useEffect(() => {
@@ -92,6 +96,7 @@ export function Ingreso({
           horasAdicionalesAlIngreso: horas,
           ajuste,
           pagos: [{ ...pago, monto: total }],
+          codigoAutorizacion: vetado ? codigoVeto.trim() : null,
         },
         clave,
       );
@@ -127,6 +132,17 @@ export function Ingreso({
           </Aviso>
         )}
         <SelectorCliente cliente={cliente} onCambio={setCliente} />
+        {vetado && (
+          <Campo
+            etiqueta="Código de autorización"
+            ayuda="Cliente vetado: solo entra con un código de un Administrador (Dashboard → Códigos de autorización)."
+          >
+            <Input
+              value={codigoVeto}
+              onChange={(e) => setCodigoVeto(e.target.value)}
+            />
+          </Campo>
+        )}
 
         <div className="flex flex-col gap-1.5 text-sm font-medium">
           Horas adicionales pagadas al ingresar
@@ -207,7 +223,12 @@ export function Ingreso({
       <CardFooter className="flex gap-2">
         <Button
           className="flex-1"
-          disabled={pago === null || cotizacion === null || enviando}
+          disabled={
+            pago === null ||
+            cotizacion === null ||
+            enviando ||
+            (vetado && codigoVeto.trim() === "")
+          }
           onClick={() => void confirmar()}
         >
           {enviando ? "Cobrando…" : `Cobrar ${soles(total)}`}

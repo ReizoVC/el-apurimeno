@@ -41,6 +41,8 @@ export const PERMISO_POR_OPERACION = {
   AJUSTAR_PRECIO_HABITACION: "rentals.manual_adjustment",
   AJUSTAR_PRECIO_TIENDA: "store.manual_adjustment",
   GESTIONAR_PRECIO_ESPECIAL: "client_pricing.manage",
+  /** Vetar o quitar el veto a un cliente (decisión 35). */
+  VETAR_CLIENTE: "client_pricing.manage",
   VENDER: "sales.sell",
   REPONER_INVENTARIO: "inventory.manage",
   REGISTRAR_SALIDA_STOCK: "inventory.manage",

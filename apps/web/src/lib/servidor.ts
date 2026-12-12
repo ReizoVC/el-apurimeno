@@ -225,6 +225,11 @@ export const servidor = {
     llamar("POST", RUTAS.clientes, ClienteSchema, e),
   editarCliente: (id: string, e: ClienteEntrada) =>
     llamar("PUT", conId(RUTAS.cliente, id), ClienteSchema, e),
+  vetoCliente: (id: string, vetado: boolean, motivo: string) =>
+    llamar("PUT", conId(RUTAS.vetoCliente, id), ClienteSchema, {
+      vetado,
+      motivo,
+    }),
   preciosEspeciales: (clienteId: string) =>
     llamar(
       "GET",

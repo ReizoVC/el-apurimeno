@@ -21,6 +21,7 @@ import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { SelectorCliente } from "../componentes/SelectorCliente";
+import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { cantidad, hora, soles } from "@apurimeno/formato";
 import { useClaveIdempotencia } from "../lib/idempotencia";
@@ -205,13 +206,14 @@ export function Ingreso({
         )}
       </CardContent>
       <CardFooter className="flex gap-2">
-        <Button
-          className="flex-1"
-          disabled={pago === null || cotizacion === null || enviando}
-          onClick={() => void confirmar()}
-        >
-          {enviando ? "Cobrando…" : `Cobrar ${soles(total)}`}
-        </Button>
+        <BotonCobrar
+          total={total}
+          pago={pago}
+          metodos={metodos}
+          deshabilitado={cotizacion === null}
+          enviando={enviando}
+          onConfirmar={confirmar}
+        />
         <Button variant="outline" onClick={onCancelar}>
           Cancelar
         </Button>

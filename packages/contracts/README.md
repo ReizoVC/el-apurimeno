@@ -435,6 +435,12 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     reutiliza si ya existe con ese nombre). `Producto.categoriaId` sigue siendo obligatorio: no hay migración, los
     reportes y el POS no cambian, y esa categoría se renombra o elimina como cualquier otra (decisión 28). Cambio
     compatible: el Dashboard anterior sigue enviando siempre una categoría.
+34. **Detalle de un alquiler** (`GET /alquileres/:id/detalle`, `DetalleAlquiler`). Pedido de Reizo el 12/12/2026: desde
+    el historial, ver todo lo que pasó con un alquiler. Trae el alquiler, su cliente, sus horas adicionales y sus tickets
+    completos (líneas, pagos, ajuste y anulación, también los compensatorios). Con el mismo permiso que el historial
+    (`client_pricing.manage`, decisión 32): son los mismos datos, más completos, y el cajero sigue sin acceso. Incluye
+    los nombres de los usuarios y de los métodos de pago que aparecen, porque ese permiso no da acceso a la lista de
+    usuarios ni a la configuración. Solo lectura y sin auditoría, igual que el historial. Cambio aditivo.
 
 ## Decisiones pendientes que afectan el contrato
 

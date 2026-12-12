@@ -45,6 +45,7 @@ import {
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
   ClienteDeAlquilerRespuestaSchema,
+  DetalleAlquilerSchema,
   FilaHistorialAlquilerSchema,
   HistorialAlquileresConsultaSchema,
 } from "@apurimeno/contracts";
@@ -89,7 +90,7 @@ import {
   registrarMovimientoCajaServicio,
   turnoActualServicio,
 } from "./servicios/turnos.js";
-import { clienteDeAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
+import { clienteDeAlquilerServicio, detalleAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
 
@@ -196,6 +197,10 @@ export function registrarRutas(
 
   app.get(RUTAS.clienteDeAlquiler, { config: { operacion: "CONSULTAR_CLIENTE_DE_ALQUILER" } }, async (request: ConId) =>
     ClienteDeAlquilerRespuestaSchema.parse(await clienteDeAlquilerServicio(ctx(request), request.params.id)),
+  );
+
+  app.get(RUTAS.detalleAlquiler, { config: { operacion: "CONSULTAR_DETALLE_ALQUILER" } }, async (request: ConId) =>
+    DetalleAlquilerSchema.parse(await detalleAlquilerServicio(ctx(request), request.params.id)),
   );
 
   app.post(RUTAS.registrarSalidaSinPago, { config: { operacion: "REGISTRAR_SALIDA_SIN_PAGO" } }, async (request: ConId) => {

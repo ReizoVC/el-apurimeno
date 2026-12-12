@@ -1,4 +1,11 @@
-import { ClienteDeAlquilerRespuestaSchema, ClienteSchema, FilaHistorialAlquilerSchema, RUTAS, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
+import {
+  ClienteDeAlquilerRespuestaSchema,
+  ClienteSchema,
+  DetalleAlquilerSchema,
+  FilaHistorialAlquilerSchema,
+  RUTAS,
+  RegistrarIngresoRespuestaSchema,
+} from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
@@ -75,5 +82,44 @@ describe("Historial de alquileres con su cliente (decisión 32)", () => {
   it("el cajero no tiene historial (solo ve al cliente en el tablero mientras ocupa la habitación)", async () => {
     expect((await e.llamar("GET", RUTAS.historialAlquileres, cajero)).statusCode).toBe(403);
     expect((await e.llamar("GET", RUTAS.historialAlquileres, await e.login("limpieza"))).statusCode).toBe(403);
+  });
+});
+
+describe("Detalle de un alquiler (decisión 34)", () => {
+  it("trae la estancia, el cliente, las horas adicionales y los tickets completos, con los nombres que aparecen", async () => {
+    const ana = ClienteSchema.parse((await e.llamar("POST", RUTAS.clientes, cajero, { documento: "12345678", nombre: "Ana Quispe" })).json());
+    const { alquiler, ticket } = await ingreso("hab-205", ana.id, "clave-detalle-1");
+    e.reloj.avanzarMinutos(30);
+    const hora = await e.llamar("POST", ruta(RUTAS.registrarHoraAdicional, alquiler.id), cajero, { ajuste: null, pagos: [efectivo(800)] }, "clave-detalle-2");
+    expect(hora.statusCode).toBe(201);
+    expect((await e.llamar("POST", ruta(RUTAS.registrarSalida, alquiler.id), cajero, {})).statusCode).toBe(200);
+
+    const r = await e.llamar("GET", ruta(RUTAS.detalleAlquiler, alquiler.id), admin);
+    expect(r.statusCode).toBe(200);
+    const detalle = DetalleAlquilerSchema.parse(r.json());
+    expect(detalle).toMatchObject({
+      habitacionNumero: "205",
+      cliente: ana,
+      registradoPorNombre: "cajero",
+      alquiler: { id: alquiler.id, estado: "CERRADO", cerradoPorId: "usuario-cajero" },
+      nombresUsuario: { "usuario-cajero": "cajero" },
+      nombresMetodoPago: { "metodo-efectivo": expect.any(String) },
+    });
+    expect(detalle.horasAdicionales).toHaveLength(1);
+    expect(detalle.tickets.map((t) => [t.numero, t.origen, t.total])).toEqual([
+      [ticket.numero, "INGRESO_ALQUILER", 4000],
+      [ticket.numero + 1, "HORA_ADICIONAL", 800],
+    ]);
+    expect(detalle.tickets[0]?.lineas.length).toBeGreaterThan(0);
+    expect(detalle.tickets[0]?.pagos[0]).toMatchObject({ metodoPagoId: "metodo-efectivo", monto: 4000 });
+  });
+
+  it("un alquiler que no existe responde 404, y el cajero y limpieza no lo ven", async () => {
+    expect((await e.llamar("GET", ruta(RUTAS.detalleAlquiler, "no-existe"), admin)).statusCode).toBe(404);
+    const { alquiler } = await ingreso("hab-205", null, "clave-detalle-3");
+    expect((await e.llamar("GET", ruta(RUTAS.detalleAlquiler, alquiler.id), cajero)).statusCode).toBe(403);
+    expect((await e.llamar("GET", ruta(RUTAS.detalleAlquiler, alquiler.id), await e.login("limpieza"))).statusCode).toBe(403);
+    const sinCliente = DetalleAlquilerSchema.parse((await e.llamar("GET", ruta(RUTAS.detalleAlquiler, alquiler.id), admin)).json());
+    expect(sinCliente).toMatchObject({ cliente: null, horasAdicionales: [], alquiler: { estado: "ABIERTO", cerradoPorId: null } });
   });
 });

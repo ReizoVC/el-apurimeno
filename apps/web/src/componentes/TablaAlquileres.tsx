@@ -1,7 +1,12 @@
 "use client";
 
-import type { EstadoAlquiler, FilaHistorialAlquiler } from "@apurimeno/contracts";
+import Link from "next/link";
+import type {
+  EstadoAlquiler,
+  FilaHistorialAlquiler,
+} from "@apurimeno/contracts";
 import { Badge } from "@apurimeno/ui/components/badge";
+import { Button } from "@apurimeno/ui/components/button";
 import {
   Table,
   TableBody,
@@ -21,7 +26,10 @@ const ESTADO: Record<EstadoAlquiler, string> = {
 const clienteDe = (f: FilaHistorialAlquiler) =>
   f.cliente === null
     ? "Sin identificar"
-    : [f.cliente.nombre, f.cliente.documento === null ? null : `doc. ${f.cliente.documento}`]
+    : [
+        f.cliente.nombre,
+        f.cliente.documento === null ? null : `doc. ${f.cliente.documento}`,
+      ]
         .filter((v) => v !== null)
         .join(" · ");
 
@@ -48,6 +56,7 @@ export function TablaAlquileres({
           <TableHead>Tickets</TableHead>
           <TableHead className="text-right">Cobrado</TableHead>
           <TableHead>Cajero</TableHead>
+          <TableHead />
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -55,16 +64,24 @@ export function TablaAlquileres({
           <TableRow key={f.alquiler.id}>
             <TableCell className="font-medium">{f.habitacionNumero}</TableCell>
             {!sinCliente && (
-              <TableCell className={f.cliente === null ? "text-muted-foreground" : ""}>
+              <TableCell
+                className={f.cliente === null ? "text-muted-foreground" : ""}
+              >
                 {clienteDe(f)}
               </TableCell>
             )}
             <TableCell>{fechaHora(f.alquiler.ingresoEn)}</TableCell>
             <TableCell>
-              {f.alquiler.cerradoEn === null ? "—" : fechaHora(f.alquiler.cerradoEn)}
+              {f.alquiler.cerradoEn === null
+                ? "—"
+                : fechaHora(f.alquiler.cerradoEn)}
             </TableCell>
             <TableCell>
-              <Badge variant={f.alquiler.estado === "ABIERTO" ? "default" : "secondary"}>
+              <Badge
+                variant={
+                  f.alquiler.estado === "ABIERTO" ? "default" : "secondary"
+                }
+              >
                 {ESTADO[f.alquiler.estado]}
               </Badge>
               {f.alquiler.salidaSinPago && (
@@ -72,17 +89,36 @@ export function TablaAlquileres({
               )}
             </TableCell>
             <TableCell className="text-muted-foreground">
-              {f.tickets.map((t) => `#${t.numero}${t.estado === "ANULADO" ? " (anulado)" : ""}`).join(", ")}
+              {f.tickets
+                .map(
+                  (t) =>
+                    `#${t.numero}${t.estado === "ANULADO" ? " (anulado)" : ""}`,
+                )
+                .join(", ")}
             </TableCell>
             <TableCell className="text-right">
               {soles(f.tickets.reduce((suma, t) => suma + t.total, 0))}
             </TableCell>
-            <TableCell className="text-muted-foreground">{f.registradoPorNombre}</TableCell>
+            <TableCell className="text-muted-foreground">
+              {f.registradoPorNombre}
+            </TableCell>
+            <TableCell className="text-right">
+              <Button variant="ghost" size="sm" asChild>
+                <Link
+                  href={`/administracion/alquileres/detalle?id=${f.alquiler.id}`}
+                >
+                  Ver
+                </Link>
+              </Button>
+            </TableCell>
           </TableRow>
         ))}
         {filas.length === 0 && (
           <TableRow>
-            <TableCell colSpan={sinCliente ? 7 : 8} className="text-muted-foreground">
+            <TableCell
+              colSpan={sinCliente ? 8 : 9}
+              className="text-muted-foreground"
+            >
               No hay alquileres con este filtro.
             </TableCell>
           </TableRow>

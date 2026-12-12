@@ -31,6 +31,8 @@ export const PERMISO_POR_OPERACION = {
    * ve al cliente en el tablero mientras ocupa la habitación, pero no tiene historial.
    */
   CONSULTAR_HISTORIAL_ALQUILERES: "client_pricing.manage",
+  /** El detalle de un alquiler del historial (decisión 34): los mismos datos, más completos. */
+  CONSULTAR_DETALLE_ALQUILER: "client_pricing.manage",
   REGISTRAR_INGRESO: "rentals.checkin",
   BUSCAR_CLIENTE: "rentals.checkin",
   /** El cajero registra al cliente nuevo al tomar sus datos en el ingreso (CU-04 paso 3); el Administrador, en CU-08. */

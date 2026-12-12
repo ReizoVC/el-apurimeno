@@ -27,6 +27,7 @@ import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
+import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import {
   abreviaturaUnidad,
@@ -458,18 +459,14 @@ export function Tienda({ sesion, metodos, ocupadas }: Props) {
           )}
         </CardContent>
         <CardFooter className="flex gap-2">
-          <Button
-            className="flex-1"
-            disabled={
-              cotizacion === null ||
-              pago === null ||
-              enviando ||
-              !sinStockAprobado
-            }
-            onClick={() => void cobrar()}
-          >
-            {enviando ? "Cobrando…" : `Cobrar ${soles(total)}`}
-          </Button>
+          <BotonCobrar
+            total={total}
+            pago={pago}
+            metodos={metodos}
+            deshabilitado={cotizacion === null || !sinStockAprobado}
+            enviando={enviando}
+            onConfirmar={cobrar}
+          />
           <Button
             variant="outline"
             disabled={items.length === 0}

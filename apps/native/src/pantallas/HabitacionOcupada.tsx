@@ -25,6 +25,7 @@ import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import { ESTADO_TEMPORAL } from "../componentes/estados";
+import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { duracion, hora, soles } from "@apurimeno/formato";
 import { useClaveIdempotencia } from "../lib/idempotencia";
@@ -176,7 +177,10 @@ function ClienteOcupante({ alquilerId }: { alquilerId: string }) {
         setTexto(
           cliente === null
             ? "sin identificar"
-            : [cliente.nombre, cliente.documento === null ? null : `doc. ${cliente.documento}`]
+            : [
+                cliente.nombre,
+                cliente.documento === null ? null : `doc. ${cliente.documento}`,
+              ]
                 .filter((x) => x !== null)
                 .join(" · "),
         );
@@ -348,13 +352,14 @@ function HoraAdicional({
         )}
       </CardContent>
       <CardFooter className="flex gap-2">
-        <Button
-          className="flex-1"
-          disabled={cotizacion === null || pago === null || enviando}
-          onClick={() => void confirmar()}
-        >
-          {enviando ? "Cobrando…" : `Cobrar ${soles(total)}`}
-        </Button>
+        <BotonCobrar
+          total={total}
+          pago={pago}
+          metodos={metodos}
+          deshabilitado={cotizacion === null}
+          enviando={enviando}
+          onConfirmar={confirmar}
+        />
         <Button variant="outline" onClick={onVolver}>
           Volver
         </Button>

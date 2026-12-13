@@ -51,13 +51,12 @@ import { MOTIVO_SALIDA, UNIDAD_MEDIDA } from "../../../src/lib/rotulos";
 import { mensajeDe, servidor } from "../../../src/lib/servidor";
 
 type AvisoPantalla = { tipo: "error" | "exito"; texto: string } | null;
-type TipoAccionStock = "entrada" | "salida" | "contar";
+type TipoAccionStock = "entrada" | "salida";
 type Filtro = "todos" | "sinStock" | "bajoMinimo";
 
 const ACCIONES_STOCK: readonly { tipo: TipoAccionStock; etiqueta: string }[] = [
   { tipo: "entrada", etiqueta: "Entrada" },
   { tipo: "salida", etiqueta: "Salida" },
-  { tipo: "contar", etiqueta: "Contar" },
 ];
 
 /**
@@ -116,7 +115,7 @@ export default function Productos() {
         tipo: "exito",
         texto:
           editando === "nuevo"
-            ? `Producto "${p.nombre}" creado. Empieza sin stock: use Entrada para ingresar la mercadería.`
+            ? `Producto "${p.nombre}" creado.`
             : `Producto "${p.nombre}" actualizado.`,
       });
       setEditando(null);
@@ -344,7 +343,7 @@ const conSigno = (texto: string, milesimas: number) =>
   milesimas > 0 ? `+${texto}` : texto;
 
 /**
- * Formulario de Entrada, Salida o Contar de un producto. `stockVisto` es el stock que muestra la lista (decisión 29).
+ * Formulario de Entrada o Salida de un producto (el conteo va en el formulario del producto, decisión 38). `stockVisto` es el stock que muestra la lista (decisión 29).
  * Un producto por metro, kilo o litro acepta hasta tres decimales; uno por unidad, solo enteros (decisión 31).
  */
 function AccionStock({
@@ -362,13 +361,12 @@ function AccionStock({
   const [motivoSalida, setMotivoSalida] = useState<MotivoSalida | "">("");
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const contar = tipo === "contar";
   const decimales = producto.unidad !== "UNIDAD";
   const abreviatura = abreviaturaUnidad(producto.unidad);
   const n = leerCantidad(cantidad, decimales);
   const valido =
     n !== null &&
-    (contar || n > 0) &&
+    n > 0 &&
     (tipo !== "salida" ||
       (motivoSalida !== "" &&
         (motivoSalida !== "OTRO" || texto.trim() !== "")));
@@ -381,23 +379,13 @@ function AccionStock({
       const r = await servidor.reponerProducto(producto.id, m);
       return `${producto.nombre}: ingresaron ${conUnidad(producto, m)}; stock ${antes} → ${conUnidad(producto, r.producto.stock)}.`;
     }
-    if (tipo === "salida") {
-      const r = await servidor.salidaStock(producto.id, {
-        cantidad: m,
-        motivoSalida: motivoSalida === "" ? "OTRO" : motivoSalida,
-        motivo: texto.trim() === "" ? null : texto,
-        stockVisto,
-      });
-      return `${producto.nombre}: salieron ${conUnidad(producto, m)}; stock ${antes} → ${conUnidad(producto, r.producto.stock)}.`;
-    }
-    const r = await servidor.conteoStock(producto.id, {
-      contado: m,
-      nota: texto.trim() === "" ? null : texto,
+    const r = await servidor.salidaStock(producto.id, {
+      cantidad: m,
+      motivoSalida: motivoSalida === "" ? "OTRO" : motivoSalida,
+      motivo: texto.trim() === "" ? null : texto,
       stockVisto,
     });
-    return r.movimiento.cantidad === 0
-      ? `${producto.nombre}: contado ${conUnidad(producto, m)}, sin diferencia.`
-      : `${producto.nombre}: contado ${conUnidad(producto, m)}; stock ${antes} → ${conUnidad(producto, r.producto.stock)}.`;
+    return `${producto.nombre}: salieron ${conUnidad(producto, m)}; stock ${antes} → ${conUnidad(producto, r.producto.stock)}.`;
   };
 
   const enviar = async () => {
@@ -416,21 +404,9 @@ function AccionStock({
 
   return (
     <div className="flex flex-wrap items-end justify-end gap-2">
-      {contar && (
-        <p className="h-9 content-center text-sm text-muted-foreground">
-          En el sistema: {conUnidad(producto, producto.stock)}
-          {valido &&
-            n !== null &&
-            ` · diferencia ${conSigno(conUnidad(producto, n - producto.stock), n - producto.stock)}`}
-        </p>
-      )}
       <Campo
         etiqueta={`${
-          tipo === "entrada"
-            ? "Cantidad que ingresa"
-            : tipo === "salida"
-              ? "Cantidad que sale"
-              : "Cantidad contada"
+          tipo === "entrada" ? "Cantidad que ingresa" : "Cantidad que sale"
         }${enUnidad}`}
       >
         <Input
@@ -462,13 +438,7 @@ function AccionStock({
       )}
       {tipo !== "entrada" && (
         <Campo
-          etiqueta={
-            contar
-              ? "Nota (opcional)"
-              : motivoSalida === "OTRO"
-                ? "Detalle"
-                : "Detalle (opcional)"
-          }
+          etiqueta={motivoSalida === "OTRO" ? "Detalle" : "Detalle (opcional)"}
         >
           <Input
             className="w-44"
@@ -487,9 +457,7 @@ function AccionStock({
           ? "Guardando…"
           : tipo === "entrada"
             ? "Registrar entrada"
-            : tipo === "salida"
-              ? "Registrar salida"
-              : "Guardar conteo"}
+            : "Registrar salida"}
       </Button>
       <Button variant="ghost" size="sm" onClick={onCancelar}>
         Cancelar
@@ -590,6 +558,9 @@ function FormularioProducto({
   const [optimo, setOptimo] = useState(
     producto?.stockOptimo == null ? "" : aTextoCantidad(producto.stockOptimo),
   );
+  // Stock contado (decisión 38). Si no se toca, no cambia: así un stock negativo no impide guardar el resto.
+  const stockInicial = producto === null ? "" : aTextoCantidad(producto.stock);
+  const [stockTexto, setStockTexto] = useState(stockInicial);
   const [activo, setActivo] = useState(producto?.activo ?? true);
   const [enviando, setEnviando] = useState(false);
   const decimales = unidad !== "UNIDAD";
@@ -600,6 +571,10 @@ function FormularioProducto({
     costo.trim() === "" ? null : (leerSoles(costo) ?? undefined);
   const milesimasMinimo = cantidadOpcional(minimo, decimales);
   const milesimasOptimo = cantidadOpcional(optimo, decimales);
+  const stockContado =
+    !controlaStock || stockTexto === stockInicial
+      ? null
+      : cantidadOpcional(stockTexto, decimales);
   const optimoBajo =
     milesimasMinimo != null &&
     milesimasOptimo != null &&
@@ -612,11 +587,13 @@ function FormularioProducto({
     centimosCosto !== undefined &&
     milesimasMinimo !== undefined &&
     milesimasOptimo !== undefined &&
+    stockContado !== undefined &&
     !optimoBajo;
 
   const guardar = async () => {
     if (!valido || centimosCosto === undefined) return;
     if (milesimasMinimo === undefined || milesimasOptimo === undefined) return;
+    if (stockContado === undefined) return;
     setEnviando(true);
     try {
       await onGuardar({
@@ -632,6 +609,8 @@ function FormularioProducto({
         stockMinimo: controlaStock ? milesimasMinimo : null,
         stockOptimo: controlaStock ? milesimasOptimo : null,
         activo,
+        stockContado,
+        stockVisto: producto?.stock ?? null,
       });
     } finally {
       setEnviando(false);
@@ -646,11 +625,11 @@ function FormularioProducto({
         <CardTitle>
           {producto === null ? "Nuevo producto" : `Editar ${producto.nombre}`}
         </CardTitle>
-        <CardDescription>
-          {producto === null
-            ? "Empieza con stock 0: la mercadería entra con Entrada."
-            : "El stock no se edita aquí: se corrige con Entrada, Salida y Contar. Los cambios de precio quedan en la auditoría."}
-        </CardDescription>
+        {producto !== null && (
+          <CardDescription>
+            Los cambios de precio quedan en la auditoría.
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Campo etiqueta="Nombre">
@@ -814,6 +793,24 @@ function FormularioProducto({
             </span>
           </span>
         </label>
+        {controlaStock && (
+          <Campo
+            etiqueta={`Stock${abreviatura === "" ? "" : ` (${abreviatura})`}`}
+            ayuda={
+              stockContado === undefined
+                ? decimales
+                  ? "Hasta tres decimales."
+                  : "Un número entero."
+                : undefined
+            }
+          >
+            <Input
+              inputMode={decimales ? "decimal" : "numeric"}
+              value={stockTexto}
+              onChange={(e) => setStockTexto(e.target.value)}
+            />
+          </Campo>
+        )}
         {controlaStock && (
           <div className="grid grid-cols-2 gap-2">
             <Campo

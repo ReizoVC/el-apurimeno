@@ -21,7 +21,10 @@ import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
-import { SelectorCliente } from "../componentes/SelectorCliente";
+import {
+  SelectorCliente,
+  type BorradorCliente,
+} from "../componentes/SelectorCliente";
 import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { cantidad, hora, soles } from "@apurimeno/formato";
@@ -53,6 +56,16 @@ export function Ingreso({
   onCancelar,
 }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [borrador, setBorrador] = useState<BorradorCliente>({
+    nuevo: null,
+    busqueda: "",
+  });
+  // Un cliente nuevo escrito pero sin tocar Registrar se registra al cobrar: antes se perdía sin aviso.
+  const clientePendiente = cliente === null ? borrador.nuevo : null;
+  const busquedaSinElegir =
+    cliente === null && borrador.nuevo === null && borrador.busqueda !== ""
+      ? borrador.busqueda
+      : null;
   const [horas, setHoras] = useState(0);
   const [cotizacion, setCotizacion] =
     useState<CotizacionIngresoRespuesta | null>(null);
@@ -90,10 +103,17 @@ export function Ingreso({
     setEnviando(true);
     setError(null);
     try {
+      let clienteId = cliente?.id ?? null;
+      if (clientePendiente !== null) {
+        // Un cliente nuevo no tiene precio especial ni veto: la cotización a precio de lista sigue valiendo.
+        const creado = await servidor.crearCliente(clientePendiente);
+        setCliente(creado);
+        clienteId = creado.id;
+      }
       const r = await servidor.registrarIngreso(
         {
           habitacionId: habitacion.id,
-          clienteId: cliente?.id ?? null,
+          clienteId,
           horasAdicionalesAlIngreso: horas,
           ajuste,
           pagos: [{ ...pago, monto: total }],
@@ -132,7 +152,32 @@ export function Ingreso({
             {error}
           </Aviso>
         )}
-        <SelectorCliente cliente={cliente} onCambio={setCliente} />
+        <SelectorCliente
+          cliente={cliente}
+          onCambio={setCliente}
+          onBorrador={setBorrador}
+        />
+        {clientePendiente !== null && (
+          <p className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sm text-sky-900">
+            Cliente nuevo:{" "}
+            <span className="font-medium">
+              {[clientePendiente.nombre, clientePendiente.documento]
+                .filter((v) => v !== null)
+                .join(" · ")}
+            </span>
+            . Se registra al cobrar.
+          </p>
+        )}
+        {busquedaSinElegir !== null && (
+          <p
+            role="alert"
+            className="rounded-md border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900"
+          >
+            Escribió «{busquedaSinElegir}» pero no eligió ningún cliente de la
+            lista: el ingreso se registrará <strong>sin cliente</strong>. Toque
+            el cliente en la lista, o use «Registrar cliente nuevo…».
+          </p>
+        )}
         {vetado && (
           <Campo
             etiqueta="Código de autorización"

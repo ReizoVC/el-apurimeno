@@ -56,16 +56,9 @@ export function Ingreso({
   onCancelar,
 }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
-  const [borrador, setBorrador] = useState<BorradorCliente>({
-    nuevo: null,
-    busqueda: "",
-  });
-  // Un cliente nuevo escrito pero sin tocar Registrar se registra al cobrar: antes se perdía sin aviso.
+  const [borrador, setBorrador] = useState<BorradorCliente>({ nuevo: null });
+  // El cliente escrito que no se eligió de la lista se registra al cobrar.
   const clientePendiente = cliente === null ? borrador.nuevo : null;
-  const busquedaSinElegir =
-    cliente === null && borrador.nuevo === null && borrador.busqueda !== ""
-      ? borrador.busqueda
-      : null;
   const [horas, setHoras] = useState(0);
   const [cotizacion, setCotizacion] =
     useState<CotizacionIngresoRespuesta | null>(null);
@@ -157,27 +150,6 @@ export function Ingreso({
           onCambio={setCliente}
           onBorrador={setBorrador}
         />
-        {clientePendiente !== null && (
-          <p className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sm text-sky-900">
-            Cliente nuevo:{" "}
-            <span className="font-medium">
-              {[clientePendiente.nombre, clientePendiente.documento]
-                .filter((v) => v !== null)
-                .join(" · ")}
-            </span>
-            . Se registra al cobrar.
-          </p>
-        )}
-        {busquedaSinElegir !== null && (
-          <p
-            role="alert"
-            className="rounded-md border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900"
-          >
-            Escribió «{busquedaSinElegir}» pero no eligió ningún cliente de la
-            lista: el ingreso se registrará <strong>sin cliente</strong>. Toque
-            el cliente en la lista, o use «Registrar cliente nuevo…».
-          </p>
-        )}
         {vetado && (
           <Campo
             etiqueta="Código de autorización"

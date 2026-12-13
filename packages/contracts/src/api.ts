@@ -258,16 +258,39 @@ export const CotizacionIngresoRespuestaSchema = CotizacionSchema.extend({
 }).strict();
 export type CotizacionIngresoRespuesta = z.infer<typeof CotizacionIngresoRespuestaSchema>;
 
+/**
+ * Productos que el huésped compra al ingresar (decisión 37): se cobran con la habitación, a precio de huésped, en
+ * un ticket de venta aparte. `confirmarSinStock`, como en la tienda (decisión 29).
+ */
+export const ProductosIngresoEntradaSchema = z
+  .object({
+    items: z.array(z.object({ productoId: IdSchema, cantidadMilesimas: MilesimasSchema.positive() }).strict()).min(1),
+    confirmarSinStock: z.boolean().default(false),
+  })
+  .strict();
+export type ProductosIngresoEntrada = z.infer<typeof ProductosIngresoEntradaSchema>;
+
+/**
+ * Ingreso cobrado. Con `productos` (decisión 37), `pagos` cubre la habitación más los productos: el servidor los
+ * reparte entre los dos tickets, y el ajuste solo cambia el precio de la habitación.
+ */
 export const RegistrarIngresoEntradaSchema = CotizarIngresoEntradaSchema.extend({
   ajuste: AjusteEntradaSchema.nullable(),
   pagos: z.array(PagoEntradaSchema).min(1),
   /** Obligatorio si el cliente está vetado: código `INGRESO_CLIENTE_VETADO` de un Administrador (decisión 35). */
   codigoAutorizacion: z.string().nullable().optional(),
+  productos: ProductosIngresoEntradaSchema.nullable().optional(),
 }).strict();
 export type RegistrarIngresoEntrada = z.infer<typeof RegistrarIngresoEntradaSchema>;
 
 export const RegistrarIngresoRespuestaSchema = z
-  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema, ticket: TicketSchema })
+  .object({
+    alquiler: AlquilerSchema,
+    habitacion: HabitacionSchema,
+    ticket: TicketSchema,
+    /** El ticket de venta de los productos (decisión 37); null si el ingreso no trajo productos. */
+    venta: TicketSchema.nullable().default(null),
+  })
   .strict();
 export type RegistrarIngresoRespuesta = z.infer<typeof RegistrarIngresoRespuestaSchema>;
 

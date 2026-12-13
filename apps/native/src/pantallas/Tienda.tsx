@@ -28,52 +28,17 @@ import { AjustePuntual } from "../componentes/AjustePuntual";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import { BotonCobrar } from "../componentes/BotonCobrar";
+import { CantidadEditable } from "../componentes/CantidadEditable";
 import { SelectorPago } from "../componentes/SelectorPago";
 import {
   abreviaturaUnidad,
-  aTextoCantidad,
   cantidad as textoCantidad,
   cantidadConUnidad,
-  leerCantidad,
   soles,
 } from "@apurimeno/formato";
 import { useClaveIdempotencia } from "../lib/idempotencia";
 import { mensajeDe, servidor } from "../lib/servidor";
 import { tienePermiso, type Sesion } from "../lib/sesion";
-
-/**
- * Cantidad escrita a mano para un producto por metro, kilo o litro ("2.5", "0,75"). Se aplica al salir del campo o
- * con Enter; un texto que no es una cantidad vuelve a la que había.
- */
-function CantidadEditable({
-  milesimas,
-  etiqueta,
-  onCambio,
-}: {
-  milesimas: number;
-  etiqueta: string;
-  onCambio: (milesimas: number) => void;
-}) {
-  const [texto, setTexto] = useState(aTextoCantidad(milesimas));
-  const aplicar = () => {
-    const leida = leerCantidad(texto, true);
-    if (leida === null) setTexto(aTextoCantidad(milesimas));
-    else if (leida !== milesimas) onCambio(leida);
-  };
-  return (
-    <Input
-      aria-label={etiqueta}
-      className="h-9 w-20 text-center"
-      inputMode="decimal"
-      value={texto}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={aplicar}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") aplicar();
-      }}
-    />
-  );
-}
 
 interface Props {
   sesion: Sesion;

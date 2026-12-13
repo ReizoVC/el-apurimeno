@@ -14,6 +14,7 @@ import {
   type ReposicionRespuesta,
   type SalidaStockEntrada,
   type Ticket,
+  type Turno,
 } from "@apurimeno/contracts";
 import {
   ErrorNegocio,
@@ -24,6 +25,8 @@ import {
   cotizarVenta,
   registrarSalidaStock,
   reponerStock,
+  type BorradorPago,
+  type Cotizacion,
   type EfectoInventario,
 } from "@apurimeno/domain";
 import { cantidadConUnidad } from "@apurimeno/formato";
@@ -49,7 +52,6 @@ export async function registrarVentaServicio(ctx: ContextoServicio, entrada: Reg
     async (ticketId) => aTicket(await ctx.prisma.ticket.findUniqueOrThrow({ where: { id: ticketId }, include: INCLUIR_TICKET })),
     () =>
       ctx.prisma.$transaction(async (tx): Promise<Ticket> => {
-        const dominio = contextoDominio(ctx.ahora);
         const turno = await turnoAbiertoDe(tx, ctx.usuario.id);
         if (
           entrada.habitacionReferenciaId !== null &&
@@ -57,94 +59,126 @@ export async function registrarVentaServicio(ctx: ContextoServicio, entrada: Reg
         ) {
           throw noEncontrado("La habitación");
         }
-
-        const ids = [...new Set(entrada.items.map((i) => i.productoId))];
-        const productos = new Map(
-          (await tx.producto.findMany({ where: { id: { in: ids }, activo: true } })).map((p) => [p.id, aProducto(p)]),
-        );
-        const items = entrada.items.map((item) => {
-          const producto = productos.get(item.productoId);
-          if (producto === undefined) throw noEncontrado(`El producto ${item.productoId}`);
-          return { producto, cantidad: item.cantidadMilesimas };
-        });
-
-        let cotizacion = cotizarVenta(items, entrada.esHuesped);
-        if (entrada.ajuste !== null) {
-          exigir(ctx.usuario, "AJUSTAR_PRECIO_TIENDA");
-          cotizacion = aplicarAjustePuntual(cotizacion, entrada.ajuste.montoAjustado, entrada.ajuste.motivo);
-        }
-        const { permitirStockNegativo } = await parametrosVigentes(tx);
-        const inventario = aplicarVentaAInventario(items, permitirStockNegativo, entrada.confirmarSinStock);
-        const ticket = armarTicketCobro(
-          {
-            numero: await siguienteNumeroTicket(tx),
-            origen: "VENTA_TIENDA",
-            turno,
-            alquilerId: null,
-            habitacionReferenciaId: entrada.habitacionReferenciaId,
-            cotizacion,
-            pagos: await construirPagos(tx, entrada.pagos),
-            creadoPorId: ctx.usuario.id,
-          },
-          dominio,
-        );
-
-        await tx.ticket.create({ data: datosTicket(ticket, clave) });
-        await encolarComprobante(tx, ticket.id, false, ctx.ahora, randomUUID());
-        for (const producto of inventario.productos) {
-          const anterior = productos.get(producto.id);
-          const { count } = await tx.producto.updateMany({
-            where: { id: producto.id, stock: anterior?.stock },
-            data: { stock: producto.stock },
-          });
-          if (count === 0) throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El stock cambió; vuelva a intentar.");
-        }
-        for (const movimiento of inventario.movimientos) {
-          await tx.movimientoInventario.create({
-            data: { id: randomUUID(), ...movimiento, ticketId: ticket.id, creadoPorId: ctx.usuario.id, creadoEn: ctx.ahora },
-          });
-        }
-        if (ticket.ajustePuntual !== null) {
-          await auditar(
-            tx,
-            {
-              usuarioId: ctx.usuario.id,
-              accion: "AJUSTE_PUNTUAL_APLICADO",
-              tipoEntidad: "TICKET",
-              entidadId: ticket.id,
-              valorNuevo: ticket.ajustePuntual,
-              motivo: ticket.ajustePuntual.motivo,
-            },
-            ctx.ahora,
-          );
-        }
-        await auditar(
-          tx,
-          {
-            usuarioId: ctx.usuario.id,
-            accion: "VENTA_REGISTRADA",
-            tipoEntidad: "TICKET",
-            entidadId: ticket.id,
-            valorNuevo: { ticketId: ticket.id, total: ticket.total, esHuesped: entrada.esHuesped },
-          },
-          ctx.ahora,
-        );
-        if (inventario.sinStock.length > 0) {
-          await auditar(
-            tx,
-            {
-              usuarioId: ctx.usuario.id,
-              accion: "VENTA_SIN_STOCK",
-              tipoEntidad: "TICKET",
-              entidadId: ticket.id,
-              valorNuevo: { productos: inventario.sinStock.map((p) => ({ ...p })) },
-            },
-            ctx.ahora,
-          );
-        }
-        return ticket;
+        const venta = await prepararVenta(tx, ctx, entrada);
+        return guardarVenta(tx, ctx, venta, turno, await construirPagos(tx, entrada.pagos), { clave, imprimir: true });
       }),
   );
+}
+
+type DatosVenta = Pick<RegistrarVentaEntrada, "items" | "esHuesped" | "habitacionReferenciaId" | "ajuste" | "confirmarSinStock">;
+
+/** Una venta lista para cobrar: productos leídos, cotización (con su ajuste) y efecto en el inventario. */
+export interface VentaPreparada {
+  datos: DatosVenta;
+  productos: Map<string, Producto>;
+  cotizacion: Cotizacion;
+  inventario: ReturnType<typeof aplicarVentaAInventario>;
+}
+
+/** Lee los productos, cotiza y calcula el inventario (RN-22, RN-26, decisión 29). No guarda nada. */
+export async function prepararVenta(tx: Transaccion, ctx: ContextoServicio, datos: DatosVenta): Promise<VentaPreparada> {
+  const ids = [...new Set(datos.items.map((i) => i.productoId))];
+  const productos = new Map(
+    (await tx.producto.findMany({ where: { id: { in: ids }, activo: true } })).map((p) => [p.id, aProducto(p)]),
+  );
+  const items = datos.items.map((item) => {
+    const producto = productos.get(item.productoId);
+    if (producto === undefined) throw noEncontrado(`El producto ${item.productoId}`);
+    return { producto, cantidad: item.cantidadMilesimas };
+  });
+
+  let cotizacion = cotizarVenta(items, datos.esHuesped);
+  if (datos.ajuste !== null) {
+    exigir(ctx.usuario, "AJUSTAR_PRECIO_TIENDA");
+    cotizacion = aplicarAjustePuntual(cotizacion, datos.ajuste.montoAjustado, datos.ajuste.motivo);
+  }
+  const { permitirStockNegativo } = await parametrosVigentes(tx);
+  const inventario = aplicarVentaAInventario(items, permitirStockNegativo, datos.confirmarSinStock);
+  return { datos, productos, cotizacion, inventario };
+}
+
+/**
+ * Guarda una venta preparada: ticket, stock, kardex y auditoría, dentro de la transacción del llamador. El ingreso con
+ * productos (decisión 37) la usa sin clave de idempotencia (la tiene su ticket de ingreso) y sin encolar su propio
+ * comprobante, porque sale en el del ingreso.
+ */
+export async function guardarVenta(
+  tx: Transaccion,
+  ctx: ContextoServicio,
+  venta: VentaPreparada,
+  turno: Turno,
+  pagos: readonly BorradorPago[],
+  opciones: { clave: string | null; imprimir: boolean },
+): Promise<Ticket> {
+  const { datos, productos, cotizacion, inventario } = venta;
+  const ticket = armarTicketCobro(
+    {
+      numero: await siguienteNumeroTicket(tx),
+      origen: "VENTA_TIENDA",
+      turno,
+      alquilerId: null,
+      habitacionReferenciaId: datos.habitacionReferenciaId,
+      cotizacion,
+      pagos,
+      creadoPorId: ctx.usuario.id,
+    },
+    contextoDominio(ctx.ahora),
+  );
+
+  await tx.ticket.create({ data: datosTicket(ticket, opciones.clave) });
+  if (opciones.imprimir) await encolarComprobante(tx, ticket.id, false, ctx.ahora, randomUUID());
+  for (const producto of inventario.productos) {
+    const anterior = productos.get(producto.id);
+    const { count } = await tx.producto.updateMany({
+      where: { id: producto.id, stock: anterior?.stock },
+      data: { stock: producto.stock },
+    });
+    if (count === 0) throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El stock cambió; vuelva a intentar.");
+  }
+  for (const movimiento of inventario.movimientos) {
+    await tx.movimientoInventario.create({
+      data: { id: randomUUID(), ...movimiento, ticketId: ticket.id, creadoPorId: ctx.usuario.id, creadoEn: ctx.ahora },
+    });
+  }
+  if (ticket.ajustePuntual !== null) {
+    await auditar(
+      tx,
+      {
+        usuarioId: ctx.usuario.id,
+        accion: "AJUSTE_PUNTUAL_APLICADO",
+        tipoEntidad: "TICKET",
+        entidadId: ticket.id,
+        valorNuevo: ticket.ajustePuntual,
+        motivo: ticket.ajustePuntual.motivo,
+      },
+      ctx.ahora,
+    );
+  }
+  await auditar(
+    tx,
+    {
+      usuarioId: ctx.usuario.id,
+      accion: "VENTA_REGISTRADA",
+      tipoEntidad: "TICKET",
+      entidadId: ticket.id,
+      valorNuevo: { ticketId: ticket.id, total: ticket.total, esHuesped: datos.esHuesped },
+    },
+    ctx.ahora,
+  );
+  if (inventario.sinStock.length > 0) {
+    await auditar(
+      tx,
+      {
+        usuarioId: ctx.usuario.id,
+        accion: "VENTA_SIN_STOCK",
+        tipoEntidad: "TICKET",
+        entidadId: ticket.id,
+        valorNuevo: { productos: inventario.sinStock.map((p) => ({ ...p })) },
+      },
+      ctx.ahora,
+    );
+  }
+  return ticket;
 }
 
 // --- Catálogo (CU-29) e inventario (CU-12) ---

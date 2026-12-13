@@ -186,6 +186,43 @@ function simulada(estadoInicial: EstadoSimulado) {
 const estadoImpresora = async () => EstadoImpresoraSchema.parse((await llamar("GET", RUTAS.estadoImpresora)).json());
 const escrito = () => (existsSync(archivo) ? readFileSync(archivo) : Buffer.alloc(0));
 
+describe("Ingreso con productos (decisión 37)", () => {
+  it("el original sale combinado con la venta: los dos números, las líneas y un solo total", async () => {
+    await levantar(transporteArchivo(archivo));
+    await e.prisma.categoriaProducto.create({ data: { id: "cat-1", nombre: "Bebidas" } });
+    await e.prisma.producto.create({
+      data: { id: "p-1", categoriaId: "cat-1", nombre: "Agua", codigoBarras: null, precioHuesped: 150, precioPublico: 200, controlaStock: false, stock: 0, activo: true },
+    });
+    const r = await llamar(
+      "POST",
+      RUTAS.registrarIngreso,
+      {
+        habitacionId: "hab-205",
+        clienteId: null,
+        horasAdicionalesAlIngreso: 0,
+        ajuste: null,
+        pagos: [efectivo(4150, 5000)],
+        productos: { items: [{ productoId: "p-1", cantidadMilesimas: 1000 }], confirmarSinStock: false },
+      },
+      "clave-imp-combinado",
+    );
+    const { ticket, venta } = RegistrarIngresoRespuestaSchema.parse(r.json());
+    await app.colaImpresion();
+
+    expect(await trabajos(ticket.id)).toMatchObject([{ estado: "IMPRESO", esCopia: false }]);
+    expect(await trabajos(venta!.id)).toEqual([]);
+    const lineas = componerLineasComprobante([ticket, venta!], {
+      datos: { nombreNegocio: "El Apurimeño", datosAdicionales: "Gracias por su preferencia.", leyenda: "Documento interno sin valor tributario." },
+      anchoPapelMm: 80,
+      metodosPago: (await e.prisma.metodoPago.findMany()).map((m) => ({ ...m })),
+      esCopia: false,
+      habitacion: "205",
+    });
+    expect(lineas.map((l) => l.texto).join("\n")).toContain(`Tickets ${ticket.numero} y ${venta!.numero}`);
+    expect(Buffer.from(comandosComprobante(lineas)).equals(readFileSync(archivo))).toBe(true);
+  });
+});
+
 describe("Estados de la impresora: el cajero ve la causa, el cobro sigue firme (RF-56, decisión 26)", () => {
   it.each([
     ["sin papel", RESPUESTAS_TIPICAS.sinPapel, "PRINTER_OUT_OF_PAPER"],

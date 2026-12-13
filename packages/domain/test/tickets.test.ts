@@ -6,6 +6,7 @@ import {
   cotizarVenta,
   pagoEnEfectivo,
   pagoSinVuelto,
+  repartirPagos,
   validarInvariantesTicket,
   type Cotizacion,
 } from "../src/index.js";
@@ -124,5 +125,27 @@ describe("Invariantes del ticket (§21)", () => {
     expect(validarInvariantesTicket(roto)).toEqual(
       expect.arrayContaining([expect.stringContaining("El total debe ser la suma de las líneas")]),
     );
+  });
+});
+
+describe("repartirPagos (decisión 37)", () => {
+  it("un pago en efectivo cubre la habitación y luego los productos; el vuelto queda en la última parte", () => {
+    const [habitacion, productos] = repartirPagos([pagoEnEfectivo("efectivo", 3000, 5000)], [2500, 500]);
+    expect(habitacion).toEqual([{ metodoPagoId: "efectivo", monto: 2500, referencia: null, montoRecibido: 2500, vuelto: 0 }]);
+    expect(productos).toEqual([{ metodoPagoId: "efectivo", monto: 500, referencia: null, montoRecibido: 2500, vuelto: 2000 }]);
+  });
+
+  it("dos pagos: el primero completa la habitación y el segundo va a los productos", () => {
+    const partes = repartirPagos([pagoSinVuelto("yape", 2000, "123"), pagoEnEfectivo("efectivo", 1000, 1000)], [2500, 500]);
+    expect(partes[0]).toEqual([
+      { metodoPagoId: "yape", monto: 2000, referencia: "123", montoRecibido: null, vuelto: null },
+      { metodoPagoId: "efectivo", monto: 500, referencia: null, montoRecibido: 500, vuelto: 0 },
+    ]);
+    expect(partes[1]).toEqual([{ metodoPagoId: "efectivo", monto: 500, referencia: null, montoRecibido: 500, vuelto: 0 }]);
+  });
+
+  it("los pagos deben cubrir exactamente la suma de los totales", () => {
+    expect(() => repartirPagos([pagoSinVuelto("yape", 2900, null)], [2500, 500])).toThrow(expect.objectContaining({ codigo: "PAYMENT_INSUFFICIENT" }));
+    expect(() => repartirPagos([pagoSinVuelto("yape", 3100, null)], [2500, 500])).toThrow(RangeError);
   });
 });

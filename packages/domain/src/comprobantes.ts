@@ -2,6 +2,7 @@ import type {
   ConfiguracionImpresora,
   DatosComprobante,
   MetodoPago,
+  Pago,
   Ticket,
 } from "@apurimeno/contracts";
 import { ms } from "./interno.js";
@@ -98,11 +99,17 @@ export interface LineaComprobante {
  * de la configuración: nunca el nombre ni el documento del cliente (RN-38). Siempre termina con la leyenda
  * configurada, que declara que no es un documento tributario, y no usa series ni términos de comprobantes
  * fiscales (RN-39): el número es el correlativo interno, sin serie.
+ *
+ * Con varios tickets (decisión 37 de contracts: ingreso con productos), compone un solo comprobante: los números de
+ * todos, sus líneas en orden, un total y los pagos juntados por método, como los vio el cliente.
  */
 export function componerLineasComprobante(
-  ticket: Ticket,
+  tickets: Ticket | readonly Ticket[],
   opciones: OpcionesComprobante,
 ): LineaComprobante[] {
+  const lista: readonly Ticket[] = Array.isArray(tickets) ? tickets : [tickets as Ticket];
+  const ticket = lista[0];
+  if (ticket === undefined) throw new RangeError("El comprobante necesita al menos un ticket.");
   const ancho = columnasPorAncho(opciones.anchoPapelMm);
   const separador = "-".repeat(ancho);
   const nombreMetodo = new Map(
@@ -129,7 +136,9 @@ export function componerLineasComprobante(
     agregar(centrar("*** ANULADO ***", ancho), "grande");
   agregar(
     fila(
-      `Ticket ${ticket.numero}`,
+      lista.length === 1
+        ? `Ticket ${ticket.numero}`
+        : `Tickets ${lista.map((t) => t.numero).join(" y ")}`,
       fechaHora(new Date(ms(ticket.creadoEn))),
       ancho,
     ),
@@ -138,15 +147,18 @@ export function componerLineasComprobante(
     agregar(envolver(`Habitación ${opciones.habitacion}`, ancho), "negrita");
   agregar([separador]);
 
-  for (const linea of ticket.lineas) {
+  for (const linea of lista.flatMap((t) => t.lineas)) {
     agregar(fila(linea.descripcion, soles(linea.importe), ancho));
     // En milésimas (decisión 31 de contracts): una sola unidad no lleva el detalle.
     if (linea.cantidad !== MILESIMAS_POR_UNIDAD)
       agregar([`  ${cantidad(linea.cantidad)} x ${soles(linea.precioUnitario)}`]);
   }
   agregar([separador]);
-  agregar(fila("TOTAL", soles(ticket.total), ancho), "negrita");
-  for (const pago of ticket.pagos) {
+  agregar(
+    fila("TOTAL", soles(lista.reduce((suma, t) => suma + t.total, 0)), ancho),
+    "negrita",
+  );
+  for (const pago of juntarPagos(lista.flatMap((t) => t.pagos))) {
     agregar(
       fila(
         nombreMetodo.get(pago.metodoPagoId) ?? "Otro medio",
@@ -167,9 +179,32 @@ export function componerLineasComprobante(
   return lineas;
 }
 
+/** Un pago partido entre tickets (decisión 37) se muestra como uno: mismo método y misma referencia. */
+function juntarPagos(pagos: readonly Pago[]): Pago[] {
+  const juntos: Pago[] = [];
+  for (const pago of pagos) {
+    const igual = juntos.find(
+      (p) =>
+        p.metodoPagoId === pago.metodoPagoId &&
+        p.referencia === pago.referencia &&
+        (p.montoRecibido === null) === (pago.montoRecibido === null),
+    );
+    if (igual === undefined) {
+      juntos.push({ ...pago });
+      continue;
+    }
+    igual.monto += pago.monto;
+    if (igual.montoRecibido !== null && pago.montoRecibido !== null)
+      igual.montoRecibido += pago.montoRecibido;
+    if (igual.vuelto !== null && pago.vuelto !== null)
+      igual.vuelto += pago.vuelto;
+  }
+  return juntos;
+}
+
 /** El comprobante como texto plano: lo que devuelve la API para mostrarlo en pantalla. */
 export function componerComprobante(
-  ticket: Ticket,
+  ticket: Ticket | readonly Ticket[],
   opciones: OpcionesComprobante,
 ): string[] {
   return componerLineasComprobante(ticket, opciones).map((l) => l.texto);

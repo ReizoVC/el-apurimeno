@@ -5,10 +5,22 @@ import { Input } from "@apurimeno/ui/components/input";
 import { mensajeDe, servidor } from "../lib/servidor";
 import { Campo } from "./Campo";
 
+/**
+ * Lo escrito en el selector que todavía no es un cliente elegido. El ingreso lo usa para no perder al cliente: un
+ * cliente nuevo con datos se registra al cobrar, y una búsqueda sin elegir a nadie se avisa antes de cobrar.
+ */
+export interface BorradorCliente {
+  nuevo: { documento: string | null; nombre: string | null } | null;
+  busqueda: string;
+}
+
 interface Props {
   cliente: Cliente | null;
   onCambio: (cliente: Cliente | null) => void;
+  onBorrador: (borrador: BorradorCliente) => void;
 }
+
+const opcional = (v: string) => (v.trim() === "" ? null : v.trim());
 
 const nombreDe = (c: Cliente) =>
   [c.nombre, c.documento].filter((v) => v !== null).join(" · ");
@@ -17,7 +29,7 @@ const nombreDe = (c: Cliente) =>
  * Cliente del ingreso (CU-04 paso 3, CU-09): opcional. Se busca por documento o nombre (RF-34) o se registra
  * uno nuevo. Identificarlo es lo que permite aplicar un precio especial (RN-14); sin cliente, precio de lista.
  */
-export function SelectorCliente({ cliente, onCambio }: Props) {
+export function SelectorCliente({ cliente, onCambio, onBorrador }: Props) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<Cliente[]>([]);
   const [nuevo, setNuevo] = useState(false);
@@ -36,17 +48,31 @@ export function SelectorCliente({ cliente, onCambio }: Props) {
     return () => window.clearTimeout(id);
   }, [texto]);
 
+  useEffect(() => {
+    const datos = { documento: opcional(documento), nombre: opcional(nombre) };
+    onBorrador({
+      nuevo:
+        nuevo && (datos.documento !== null || datos.nombre !== null)
+          ? datos
+          : null,
+      busqueda: nuevo ? "" : texto.trim(),
+    });
+    // onBorrador es el setState del ingreso: estable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nuevo, documento, nombre, texto]);
+
   const registrar = async () => {
     setError(null);
     try {
       const creado = await servidor.crearCliente({
-        documento: documento.trim() === "" ? null : documento.trim(),
-        nombre: nombre.trim() === "" ? null : nombre.trim(),
+        documento: opcional(documento),
+        nombre: opcional(nombre),
       });
       onCambio(creado);
       setNuevo(false);
       setDocumento("");
       setNombre("");
+      setTexto("");
     } catch (e) {
       setError(mensajeDe(e));
     }
@@ -100,7 +126,10 @@ export function SelectorCliente({ cliente, onCambio }: Props) {
                   <button
                     type="button"
                     className={`w-full px-3 py-2 text-left hover:bg-muted ${c.veto !== null ? "font-medium text-red-700" : ""}`}
-                    onClick={() => onCambio(c)}
+                    onClick={() => {
+                      onCambio(c);
+                      setTexto("");
+                    }}
                   >
                     {nombreDe(c)}
                     {c.veto !== null && " · VETADO"}
@@ -128,7 +157,7 @@ export function SelectorCliente({ cliente, onCambio }: Props) {
           </Campo>
           <Campo
             etiqueta="Nombre"
-            ayuda="Al menos uno de los dos. Nunca se imprime en el comprobante (RN-38)."
+            ayuda="Al menos uno de los dos. Si no toca Registrar, se registra al cobrar. Nunca se imprime en el comprobante (RN-38)."
           >
             <Input value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </Campo>

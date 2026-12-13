@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { AlquilerSchema, HoraAdicionalSchema } from "./alquileres.js";
-import {
-  AccionAuditoriaSchema,
-  RegistroAuditoriaSchema,
-  TipoEntidadAuditadaSchema,
-} from "./auditoria.js";
+import { AccionAuditoriaSchema, RegistroAuditoriaSchema, TipoEntidadAuditadaSchema } from "./auditoria.js";
 import { MovimientoCajaSchema, TurnoSchema } from "./caja.js";
 import { ClienteSchema, PrecioEspecialClienteSchema } from "./clientes.js";
 import {
@@ -34,12 +30,7 @@ import { HabitacionSchema } from "./habitaciones.js";
 import { sonUnicos } from "./interno.js";
 import { PermisoSchema } from "./permisos.js";
 import { MovimientoInventarioSchema, ProductoSchema } from "./tienda.js";
-import {
-  AjustePuntualSchema,
-  LineaTicketSchema,
-  MetodoPagoSchema,
-  TicketSchema,
-} from "./tickets.js";
+import { AjustePuntualSchema, LineaTicketSchema, MetodoPagoSchema, TicketSchema } from "./tickets.js";
 import { RangoSchema, UsuarioSchema } from "./usuarios.js";
 
 // Cuerpos de entrada y salida de la API local (Planos §11). El servidor valida con estos esquemas
@@ -163,19 +154,12 @@ export type RespuestaError = z.infer<typeof RespuestaErrorSchema>;
 // --- Autenticación ---
 
 export const LoginEntradaSchema = z
-  .object({
-    nombreUsuario: TextoRequeridoSchema,
-    contrasena: z.string().min(1),
-  })
+  .object({ nombreUsuario: TextoRequeridoSchema, contrasena: z.string().min(1) })
   .strict();
 export type LoginEntrada = z.infer<typeof LoginEntradaSchema>;
 
 export const LoginRespuestaSchema = z
-  .object({
-    token: z.string().min(1),
-    usuario: UsuarioSchema,
-    permisos: z.array(PermisoSchema),
-  })
+  .object({ token: z.string().min(1), usuario: UsuarioSchema, permisos: z.array(PermisoSchema) })
   .strict();
 export type LoginRespuesta = z.infer<typeof LoginRespuestaSchema>;
 
@@ -193,9 +177,7 @@ export const PagoEntradaSchema = z
 export type PagoEntrada = z.infer<typeof PagoEntradaSchema>;
 
 /** Ajuste puntual pedido por el cajero (RN-17, RN-18). `motivo` lo valida el dominio (REASON_REQUIRED). */
-export const AjusteEntradaSchema = z
-  .object({ montoAjustado: CentimosSchema, motivo: z.string() })
-  .strict();
+export const AjusteEntradaSchema = z.object({ montoAjustado: CentimosSchema, motivo: z.string() }).strict();
 export type AjusteEntrada = z.infer<typeof AjusteEntradaSchema>;
 
 /** Cotización devuelta antes de cobrar: el total que el POS muestra al cajero. */
@@ -210,9 +192,7 @@ export type CotizacionApi = z.infer<typeof CotizacionSchema>;
 
 // --- Turnos ---
 
-export const AbrirTurnoEntradaSchema = z
-  .object({ efectivoInicial: CentimosSchema })
-  .strict();
+export const AbrirTurnoEntradaSchema = z.object({ efectivoInicial: CentimosSchema }).strict();
 export type AbrirTurnoEntrada = z.infer<typeof AbrirTurnoEntradaSchema>;
 
 /**
@@ -238,9 +218,7 @@ export type CerrarTurnoEntrada = z.infer<typeof CerrarTurnoEntradaSchema>;
 export const TurnoRespuestaSchema = TurnoSchema;
 
 /** Turno abierto de quien consulta, o null si no tiene: el POS lo pide al iniciar (RN-32). */
-export const TurnoActualRespuestaSchema = z
-  .object({ turno: TurnoSchema.nullable() })
-  .strict();
+export const TurnoActualRespuestaSchema = z.object({ turno: TurnoSchema.nullable() }).strict();
 export type TurnoActualRespuesta = z.infer<typeof TurnoActualRespuestaSchema>;
 
 /**
@@ -248,25 +226,16 @@ export type TurnoActualRespuesta = z.infer<typeof TurnoActualRespuestaSchema>;
  * el Administrador cuenta el cajón, queda registrada la diferencia; si no, solo el esperado.
  */
 export const ForzarCierreTurnoEntradaSchema = z
-  .object({
-    efectivoContado: CentimosSchema.nullable(),
-    comentario: z.string().nullable(),
-  })
+  .object({ efectivoContado: CentimosSchema.nullable(), comentario: z.string().nullable() })
   .strict();
-export type ForzarCierreTurnoEntrada = z.infer<
-  typeof ForzarCierreTurnoEntradaSchema
->;
+export type ForzarCierreTurnoEntrada = z.infer<typeof ForzarCierreTurnoEntradaSchema>;
 
 /**
  * Ingreso o retiro manual de efectivo en el turno propio (RF-42). Lleva `idempotency-key`: un reintento
  * no debe duplicar un retiro, porque desvirtuaría el arqueo. El motivo lo valida el dominio (REASON_REQUIRED).
  */
 export const MovimientoCajaEntradaSchema = z
-  .object({
-    tipo: TipoMovimientoCajaSchema,
-    monto: CentimosSchema.positive(),
-    motivo: z.string(),
-  })
+  .object({ tipo: TipoMovimientoCajaSchema, monto: CentimosSchema.positive(), motivo: z.string() })
   .strict();
 export type MovimientoCajaEntrada = z.infer<typeof MovimientoCajaEntradaSchema>;
 
@@ -287,32 +256,20 @@ export const CotizacionIngresoRespuestaSchema = CotizacionSchema.extend({
   origenPrecio: OrigenPrecioAlquilerSchema,
   salidaProgramadaEn: FechaISOSchema,
 }).strict();
-export type CotizacionIngresoRespuesta = z.infer<
-  typeof CotizacionIngresoRespuestaSchema
->;
+export type CotizacionIngresoRespuesta = z.infer<typeof CotizacionIngresoRespuestaSchema>;
 
-export const RegistrarIngresoEntradaSchema = CotizarIngresoEntradaSchema.extend(
-  {
-    ajuste: AjusteEntradaSchema.nullable(),
-    pagos: z.array(PagoEntradaSchema).min(1),
-    /** Obligatorio si el cliente está vetado: código `INGRESO_CLIENTE_VETADO` de un Administrador (decisión 35). */
-    codigoAutorizacion: z.string().nullable().optional(),
-  },
-).strict();
-export type RegistrarIngresoEntrada = z.infer<
-  typeof RegistrarIngresoEntradaSchema
->;
+export const RegistrarIngresoEntradaSchema = CotizarIngresoEntradaSchema.extend({
+  ajuste: AjusteEntradaSchema.nullable(),
+  pagos: z.array(PagoEntradaSchema).min(1),
+  /** Obligatorio si el cliente está vetado: código `INGRESO_CLIENTE_VETADO` de un Administrador (decisión 35). */
+  codigoAutorizacion: z.string().nullable().optional(),
+}).strict();
+export type RegistrarIngresoEntrada = z.infer<typeof RegistrarIngresoEntradaSchema>;
 
 export const RegistrarIngresoRespuestaSchema = z
-  .object({
-    alquiler: AlquilerSchema,
-    habitacion: HabitacionSchema,
-    ticket: TicketSchema,
-  })
+  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema, ticket: TicketSchema })
   .strict();
-export type RegistrarIngresoRespuesta = z.infer<
-  typeof RegistrarIngresoRespuestaSchema
->;
+export type RegistrarIngresoRespuesta = z.infer<typeof RegistrarIngresoRespuestaSchema>;
 
 /** Cotización de la hora adicional: el tipo lo decide el sistema (RF-08). */
 export const CotizacionHoraAdicionalRespuestaSchema = z
@@ -324,30 +281,17 @@ export const CotizacionHoraAdicionalRespuestaSchema = z
     cotizacion: CotizacionSchema,
   })
   .strict();
-export type CotizacionHoraAdicionalRespuesta = z.infer<
-  typeof CotizacionHoraAdicionalRespuestaSchema
->;
+export type CotizacionHoraAdicionalRespuesta = z.infer<typeof CotizacionHoraAdicionalRespuestaSchema>;
 
 export const RegistrarHoraAdicionalEntradaSchema = z
-  .object({
-    ajuste: AjusteEntradaSchema.nullable(),
-    pagos: z.array(PagoEntradaSchema).min(1),
-  })
+  .object({ ajuste: AjusteEntradaSchema.nullable(), pagos: z.array(PagoEntradaSchema).min(1) })
   .strict();
-export type RegistrarHoraAdicionalEntrada = z.infer<
-  typeof RegistrarHoraAdicionalEntradaSchema
->;
+export type RegistrarHoraAdicionalEntrada = z.infer<typeof RegistrarHoraAdicionalEntradaSchema>;
 
 export const RegistrarHoraAdicionalRespuestaSchema = z
-  .object({
-    alquiler: AlquilerSchema,
-    horaAdicional: HoraAdicionalSchema,
-    ticket: TicketSchema,
-  })
+  .object({ alquiler: AlquilerSchema, horaAdicional: HoraAdicionalSchema, ticket: TicketSchema })
   .strict();
-export type RegistrarHoraAdicionalRespuesta = z.infer<
-  typeof RegistrarHoraAdicionalRespuestaSchema
->;
+export type RegistrarHoraAdicionalRespuesta = z.infer<typeof RegistrarHoraAdicionalRespuestaSchema>;
 
 /**
  * Tablero del POS (Planos §11.2 `/rooms/board`): cada habitación con su alquiler abierto, si lo tiene. El
@@ -355,11 +299,7 @@ export type RegistrarHoraAdicionalRespuesta = z.infer<
  * corregir su reloj entre una consulta y la siguiente. `tickets` son los del alquiler, para anular (CU-21).
  */
 export const AlquilerEnTableroSchema = z
-  .object({
-    alquiler: AlquilerSchema,
-    estadoTemporal: EstadoTemporalAlquilerSchema,
-    tickets: z.array(TicketSchema),
-  })
+  .object({ alquiler: AlquilerSchema, estadoTemporal: EstadoTemporalAlquilerSchema, tickets: z.array(TicketSchema) })
   .strict();
 export type AlquilerEnTablero = z.infer<typeof AlquilerEnTableroSchema>;
 
@@ -367,12 +307,7 @@ export const TableroSchema = z
   .object({
     ahora: FechaISOSchema,
     habitaciones: z.array(
-      z
-        .object({
-          habitacion: HabitacionSchema,
-          alquiler: AlquilerEnTableroSchema.nullable(),
-        })
-        .strict(),
+      z.object({ habitacion: HabitacionSchema, alquiler: AlquilerEnTableroSchema.nullable() }).strict(),
     ),
   })
   .strict();
@@ -382,12 +317,8 @@ export type Tablero = z.infer<typeof TableroSchema>;
  * Cliente de un alquiler abierto (decisión 32), para que el cajero sepa quién ocupa la habitación. null si ingresó
  * sin identificarse. Ruta aparte del tablero para no romper a los POS anteriores, que rechazan campos nuevos.
  */
-export const ClienteDeAlquilerRespuestaSchema = z
-  .object({ cliente: ClienteSchema.nullable() })
-  .strict();
-export type ClienteDeAlquilerRespuesta = z.infer<
-  typeof ClienteDeAlquilerRespuestaSchema
->;
+export const ClienteDeAlquilerRespuestaSchema = z.object({ cliente: ClienteSchema.nullable() }).strict();
+export type ClienteDeAlquilerRespuesta = z.infer<typeof ClienteDeAlquilerRespuestaSchema>;
 
 /** Cuántos alquileres devuelve el historial: los más recientes que cumplen el filtro. */
 export const LIMITE_HISTORIAL_ALQUILERES = 200;
@@ -404,9 +335,7 @@ export const HistorialAlquileresConsultaSchema = z
     clienteId: IdSchema.optional(),
   })
   .strict();
-export type HistorialAlquileresConsulta = z.infer<
-  typeof HistorialAlquileresConsultaSchema
->;
+export type HistorialAlquileresConsulta = z.infer<typeof HistorialAlquileresConsultaSchema>;
 
 /** Una fila del historial: el alquiler, su habitación, su cliente (si se identificó), sus cobros y quién lo registró. */
 export const FilaHistorialAlquilerSchema = z
@@ -416,12 +345,7 @@ export const FilaHistorialAlquilerSchema = z
     cliente: ClienteSchema.nullable(),
     tickets: z.array(
       z
-        .object({
-          numero: z.number().int().positive(),
-          tipo: TipoTicketSchema,
-          estado: EstadoTicketSchema,
-          total: CentimosConSignoSchema,
-        })
+        .object({ numero: z.number().int().positive(), tipo: TipoTicketSchema, estado: EstadoTicketSchema, total: CentimosConSignoSchema })
         .strict(),
     ),
     registradoPorNombre: TextoRequeridoSchema,
@@ -449,32 +373,20 @@ export const DetalleAlquilerSchema = z
   .strict();
 export type DetalleAlquiler = z.infer<typeof DetalleAlquilerSchema>;
 
-export const SalidaSinPagoEntradaSchema = z
-  .object({ motivo: z.string() })
-  .strict();
+export const SalidaSinPagoEntradaSchema = z.object({ motivo: z.string() }).strict();
 export type SalidaSinPagoEntrada = z.infer<typeof SalidaSinPagoEntradaSchema>;
 
-export const SalidaRespuestaSchema = z
-  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema })
-  .strict();
+export const SalidaRespuestaSchema = z.object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema }).strict();
 export type SalidaRespuesta = z.infer<typeof SalidaRespuestaSchema>;
 
 // --- Tienda ---
 
-export const CategoriaProductoEntradaSchema = z
-  .object({ nombre: TextoRequeridoSchema })
-  .strict();
-export type CategoriaProductoEntrada = z.infer<
-  typeof CategoriaProductoEntradaSchema
->;
+export const CategoriaProductoEntradaSchema = z.object({ nombre: TextoRequeridoSchema }).strict();
+export type CategoriaProductoEntrada = z.infer<typeof CategoriaProductoEntradaSchema>;
 
 /** `moverA`: categoría que recibe los productos de la que se elimina (decisión 28). */
-export const EliminarCategoriaConsultaSchema = z
-  .object({ moverA: IdSchema.optional() })
-  .strict();
-export type EliminarCategoriaConsulta = z.infer<
-  typeof EliminarCategoriaConsultaSchema
->;
+export const EliminarCategoriaConsultaSchema = z.object({ moverA: IdSchema.optional() }).strict();
+export type EliminarCategoriaConsulta = z.infer<typeof EliminarCategoriaConsultaSchema>;
 
 /** Categoría que recibe los productos dados de alta sin categoría (decisión 33). El servidor la crea si falta. */
 export const NOMBRE_SIN_CATEGORIA = "Sin categoría";
@@ -503,16 +415,10 @@ export const ProductoEntradaSchema = z
     stockVisto: MilesimasSchema.nullable().default(null),
   })
   .strict()
-  .refine(
-    (p) =>
-      p.stockMinimo === null ||
-      p.stockOptimo === null ||
-      p.stockOptimo >= p.stockMinimo,
-    {
-      path: ["stockOptimo"],
-      message: "El stock óptimo no puede ser menor que el mínimo.",
-    },
-  );
+  .refine((p) => p.stockMinimo === null || p.stockOptimo === null || p.stockOptimo >= p.stockMinimo, {
+    path: ["stockOptimo"],
+    message: "El stock óptimo no puede ser menor que el mínimo.",
+  });
 export type ProductoEntrada = z.infer<typeof ProductoEntradaSchema>;
 
 /**
@@ -532,9 +438,7 @@ export const ProductosConsultaSchema = z
 export type ProductosConsulta = z.infer<typeof ProductosConsultaSchema>;
 
 /** Ingreso de mercadería (RN-25, RF-35). Cantidades en milésimas de la unidad del producto (decisión 31). */
-export const ReposicionEntradaSchema = z
-  .object({ cantidad: MilesimasSchema.positive() })
-  .strict();
+export const ReposicionEntradaSchema = z.object({ cantidad: MilesimasSchema.positive() }).strict();
 export type ReposicionEntrada = z.infer<typeof ReposicionEntradaSchema>;
 
 export const ReposicionRespuestaSchema = z
@@ -558,11 +462,7 @@ export const SalidaStockEntradaSchema = z
 export type SalidaStockEntrada = z.infer<typeof SalidaStockEntradaSchema>;
 
 export const ConteoStockEntradaSchema = z
-  .object({
-    contado: MilesimasSchema.nonnegative(),
-    nota: z.string().nullable(),
-    stockVisto: MilesimasSchema,
-  })
+  .object({ contado: MilesimasSchema.nonnegative(), nota: z.string().nullable(), stockVisto: MilesimasSchema })
   .strict();
 export type ConteoStockEntrada = z.infer<typeof ConteoStockEntradaSchema>;
 
@@ -571,12 +471,8 @@ export const MovimientoStockRespuestaSchema = ReposicionRespuestaSchema;
 /** Cuántos movimientos devuelve el historial: los más recientes, de un producto o de todos. */
 export const LIMITE_MOVIMIENTOS_INVENTARIO = 200;
 
-export const MovimientosInventarioConsultaSchema = z
-  .object({ productoId: IdSchema.optional() })
-  .strict();
-export type MovimientosInventarioConsulta = z.infer<
-  typeof MovimientosInventarioConsultaSchema
->;
+export const MovimientosInventarioConsultaSchema = z.object({ productoId: IdSchema.optional() }).strict();
+export type MovimientosInventarioConsulta = z.infer<typeof MovimientosInventarioConsultaSchema>;
 
 /** Una fila del historial. `saldo` es el stock del producto justo después de ese movimiento. */
 export const MovimientoHistorialSchema = z
@@ -596,10 +492,7 @@ export type MovimientoHistorial = z.infer<typeof MovimientoHistorialSchema>;
  * rechazado por el contrato en vez de vender 0,002 de cada producto.
  */
 export const ItemVentaEntradaSchema = z
-  .object({
-    productoId: IdSchema,
-    cantidadMilesimas: MilesimasSchema.positive(),
-  })
+  .object({ productoId: IdSchema, cantidadMilesimas: MilesimasSchema.positive() })
   .strict();
 
 /**
@@ -632,24 +525,15 @@ export const RegistrarVentaRespuestaSchema = TicketSchema;
  * guarda su hash y no lo vuelve a listar.
  */
 export const GenerarCodigoAutorizacionRespuestaSchema = z
-  .object({
-    id: IdSchema,
-    codigo: TextoRequeridoSchema,
-    operacion: OperacionAutorizableSchema,
-    expiraEn: FechaISOSchema,
-  })
+  .object({ id: IdSchema, codigo: TextoRequeridoSchema, operacion: OperacionAutorizableSchema, expiraEn: FechaISOSchema })
   .strict();
 
 /** Para qué operación se genera el código. Sin cuerpo, para anular un cobro (como siempre). */
 export const GenerarCodigoAutorizacionEntradaSchema = z
   .object({ operacion: OperacionAutorizableSchema.default("ANULAR_TICKET") })
   .strict();
-export type GenerarCodigoAutorizacionEntrada = z.infer<
-  typeof GenerarCodigoAutorizacionEntradaSchema
->;
-export type GenerarCodigoAutorizacionRespuesta = z.infer<
-  typeof GenerarCodigoAutorizacionRespuestaSchema
->;
+export type GenerarCodigoAutorizacionEntrada = z.infer<typeof GenerarCodigoAutorizacionEntradaSchema>;
+export type GenerarCodigoAutorizacionRespuesta = z.infer<typeof GenerarCodigoAutorizacionRespuestaSchema>;
 
 /** `codigoAutorizacion` es obligatorio para quien no tiene `tickets.void` (RN-46). */
 export const AnularTicketEntradaSchema = z
@@ -682,24 +566,11 @@ export const ReporteVentasSchema = z
   .object({
     total: CentimosSchema,
     cantidadTickets: z.number().int().nonnegative(),
-    porOrigen: z.array(
-      z.object({ origen: OrigenTicketSchema, total: CentimosSchema }).strict(),
-    ),
-    porMetodoPago: z.array(
-      z.object({ metodoPagoId: IdSchema, total: CentimosSchema }).strict(),
-    ),
+    porOrigen: z.array(z.object({ origen: OrigenTicketSchema, total: CentimosSchema }).strict()),
+    porMetodoPago: z.array(z.object({ metodoPagoId: IdSchema, total: CentimosSchema }).strict()),
     /** Día calendario en la hora de Lima, "AAAA-MM-DD". */
-    porDia: z.array(
-      z
-        .object({
-          dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-          total: CentimosSchema,
-        })
-        .strict(),
-    ),
-    porTurno: z.array(
-      z.object({ turnoId: IdSchema, total: CentimosSchema }).strict(),
-    ),
+    porDia: z.array(z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), total: CentimosSchema }).strict()),
+    porTurno: z.array(z.object({ turnoId: IdSchema, total: CentimosSchema }).strict()),
     porProducto: z.array(
       z
         .object({
@@ -749,37 +620,23 @@ export type ReporteOcupacion = z.infer<typeof ReporteOcupacionSchema>;
  * Reporte de daño desde limpieza (CU-17). El motivo es recomendado, no obligatorio (RF-41): el cuerpo puede
  * omitirse, y entonces vale como `{ motivo: null }`.
  */
-export const ReportarMantenimientoEntradaSchema = z
-  .object({ motivo: TextoRequeridoSchema.nullable() })
-  .strict();
-export type ReportarMantenimientoEntrada = z.infer<
-  typeof ReportarMantenimientoEntradaSchema
->;
+export const ReportarMantenimientoEntradaSchema = z.object({ motivo: TextoRequeridoSchema.nullable() }).strict();
+export type ReportarMantenimientoEntrada = z.infer<typeof ReportarMantenimientoEntradaSchema>;
 
 /** Bloqueo administrativo (RF-38): el motivo es obligatorio y lo valida el dominio (REASON_REQUIRED). */
-export const BloquearHabitacionEntradaSchema = z
-  .object({ motivo: z.string() })
-  .strict();
-export type BloquearHabitacionEntrada = z.infer<
-  typeof BloquearHabitacionEntradaSchema
->;
+export const BloquearHabitacionEntradaSchema = z.object({ motivo: z.string() }).strict();
+export type BloquearHabitacionEntrada = z.infer<typeof BloquearHabitacionEntradaSchema>;
 
 /** Alta o edición de una habitación (RF-36, RF-37). El estado no se edita: solo cambia con sus transiciones. */
 export const HabitacionEntradaSchema = z
-  .object({
-    numero: TextoRequeridoSchema,
-    descripcion: TextoRequeridoSchema.nullable(),
-    precioBase: CentimosSchema,
-  })
+  .object({ numero: TextoRequeridoSchema, descripcion: TextoRequeridoSchema.nullable(), precioBase: CentimosSchema })
   .strict();
 export type HabitacionEntrada = z.infer<typeof HabitacionEntradaSchema>;
 
 // --- Clientes y precios especiales (CU-08, CU-09) ---
 
 /** Búsqueda parcial por documento o nombre (RF-34). */
-export const ClientesConsultaSchema = z
-  .object({ q: TextoRequeridoSchema.optional() })
-  .strict();
+export const ClientesConsultaSchema = z.object({ q: TextoRequeridoSchema.optional() }).strict();
 export type ClientesConsulta = z.infer<typeof ClientesConsultaSchema>;
 
 /** Alta o edición de un cliente: documento, nombre o ambos. */
@@ -793,34 +650,22 @@ export const ClienteEntradaSchema = ClienteSchema.innerType()
 export type ClienteEntrada = z.infer<typeof ClienteEntradaSchema>;
 
 /** Vetar (`vetado: true`) o quitar el veto, con motivo obligatorio en los dos casos (decisión 35). */
-export const VetoClienteEntradaSchema = z
-  .object({ vetado: z.boolean(), motivo: z.string() })
-  .strict();
+export const VetoClienteEntradaSchema = z.object({ vetado: z.boolean(), motivo: z.string() }).strict();
 export type VetoClienteEntrada = z.infer<typeof VetoClienteEntradaSchema>;
 
 /** Eliminar un cliente sin alquileres (`DELETE /clientes/:id`), con motivo obligatorio (decisión 36). */
-export const EliminarClienteEntradaSchema = z
-  .object({ motivo: z.string() })
-  .strict();
-export type EliminarClienteEntrada = z.infer<
-  typeof EliminarClienteEntradaSchema
->;
+export const EliminarClienteEntradaSchema = z.object({ motivo: z.string() }).strict();
+export type EliminarClienteEntrada = z.infer<typeof EliminarClienteEntradaSchema>;
 
 /** Alta de precio especial (RF-16). Si la combinación ya existe responde CLIENT_ROOM_PRICE_ALREADY_EXISTS. */
 export const CrearPrecioEspecialEntradaSchema = z
   .object({ habitacionId: IdSchema, precio: CentimosSchema })
   .strict();
-export type CrearPrecioEspecialEntrada = z.infer<
-  typeof CrearPrecioEspecialEntradaSchema
->;
+export type CrearPrecioEspecialEntrada = z.infer<typeof CrearPrecioEspecialEntradaSchema>;
 
 /** Edición del monto (RF-18). */
-export const EditarPrecioEspecialEntradaSchema = z
-  .object({ precio: CentimosSchema })
-  .strict();
-export type EditarPrecioEspecialEntrada = z.infer<
-  typeof EditarPrecioEspecialEntradaSchema
->;
+export const EditarPrecioEspecialEntradaSchema = z.object({ precio: CentimosSchema }).strict();
+export type EditarPrecioEspecialEntrada = z.infer<typeof EditarPrecioEspecialEntradaSchema>;
 
 export const PrecioEspecialRespuestaSchema = PrecioEspecialClienteSchema;
 
@@ -830,41 +675,24 @@ export const PrecioEspecialRespuestaSchema = PrecioEspecialClienteSchema;
 export const CONTRASENA_MINIMA = 8;
 export const ContrasenaSchema = z.string().min(CONTRASENA_MINIMA).max(128);
 
+
 /** Alta de una cuenta individual (RN-40). La contraseña nunca vuelve en una respuesta. */
 export const CrearUsuarioEntradaSchema = z
-  .object({
-    nombreUsuario: TextoRequeridoSchema,
-    contrasena: ContrasenaSchema,
-    rangoIds: z.array(IdSchema).min(1),
-  })
+  .object({ nombreUsuario: TextoRequeridoSchema, contrasena: ContrasenaSchema, rangoIds: z.array(IdSchema).min(1) })
   .strict()
-  .refine((u) => sonUnicos(u.rangoIds), {
-    path: ["rangoIds"],
-    message: "Un rango no se asigna dos veces.",
-  });
+  .refine((u) => sonUnicos(u.rangoIds), { path: ["rangoIds"], message: "Un rango no se asigna dos veces." });
 export type CrearUsuarioEntrada = z.infer<typeof CrearUsuarioEntradaSchema>;
 
 /** Edición, desactivación y asignación de rangos (RF-45). Desactivar reemplaza a eliminar. */
 export const EditarUsuarioEntradaSchema = z
-  .object({
-    nombreUsuario: TextoRequeridoSchema,
-    activo: z.boolean(),
-    rangoIds: z.array(IdSchema).min(1),
-  })
+  .object({ nombreUsuario: TextoRequeridoSchema, activo: z.boolean(), rangoIds: z.array(IdSchema).min(1) })
   .strict()
-  .refine((u) => sonUnicos(u.rangoIds), {
-    path: ["rangoIds"],
-    message: "Un rango no se asigna dos veces.",
-  });
+  .refine((u) => sonUnicos(u.rangoIds), { path: ["rangoIds"], message: "Un rango no se asigna dos veces." });
 export type EditarUsuarioEntrada = z.infer<typeof EditarUsuarioEntradaSchema>;
 
 /** Nueva contraseña fijada por el Administrador. */
-export const CambiarContrasenaEntradaSchema = z
-  .object({ contrasena: ContrasenaSchema })
-  .strict();
-export type CambiarContrasenaEntrada = z.infer<
-  typeof CambiarContrasenaEntradaSchema
->;
+export const CambiarContrasenaEntradaSchema = z.object({ contrasena: ContrasenaSchema }).strict();
+export type CambiarContrasenaEntrada = z.infer<typeof CambiarContrasenaEntradaSchema>;
 
 export const UsuarioRespuestaSchema = UsuarioSchema;
 export const RangoRespuestaSchema = RangoSchema;
@@ -878,10 +706,7 @@ export const RangoRespuestaSchema = RangoSchema;
 export const RangoEntradaSchema = RangoSchema.innerType()
   .omit({ id: true })
   .strict()
-  .refine((r) => sonUnicos(r.permisos), {
-    path: ["permisos"],
-    message: "Un permiso no se repite en un rango.",
-  });
+  .refine((r) => sonUnicos(r.permisos), { path: ["permisos"], message: "Un permiso no se repite en un rango." });
 export type RangoEntrada = z.infer<typeof RangoEntradaSchema>;
 
 // --- Configuración (CU-27; RN-43, RF-50 a RF-52) ---
@@ -900,9 +725,7 @@ export const ConfiguracionRespuestaSchema = ConfiguracionGlobalSchema;
  * Alta o edición de un método de pago. Un método deshabilitado deja de aceptarse al cobrar. `afectaCaja`
  * se fija al crearlo y no se edita (decisión 20).
  */
-export const MetodoPagoEntradaSchema = MetodoPagoSchema.omit({
-  id: true,
-}).strict();
+export const MetodoPagoEntradaSchema = MetodoPagoSchema.omit({ id: true }).strict();
 export type MetodoPagoEntrada = z.infer<typeof MetodoPagoEntradaSchema>;
 export const MetodoPagoRespuestaSchema = MetodoPagoSchema;
 
@@ -922,32 +745,18 @@ export const AuditoriaConsultaSchema = z
     entidadId: IdSchema.optional(),
     desde: FechaISOSchema.optional(),
     hasta: FechaISOSchema.optional(),
-    limite: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(LIMITE_AUDITORIA_MAXIMO)
-      .default(50),
+    limite: z.coerce.number().int().min(1).max(LIMITE_AUDITORIA_MAXIMO).default(50),
     despuesDe: IdSchema.optional(),
   })
   .strict()
-  .refine(
-    (c) =>
-      c.desde === undefined ||
-      c.hasta === undefined ||
-      Date.parse(c.desde) < Date.parse(c.hasta),
-    {
-      path: ["hasta"],
-      message: "hasta debe ser posterior a desde.",
-    },
-  );
+  .refine((c) => c.desde === undefined || c.hasta === undefined || Date.parse(c.desde) < Date.parse(c.hasta), {
+    path: ["hasta"],
+    message: "hasta debe ser posterior a desde.",
+  });
 export type AuditoriaConsulta = z.infer<typeof AuditoriaConsultaSchema>;
 
 export const AuditoriaRespuestaSchema = z
-  .object({
-    registros: z.array(RegistroAuditoriaSchema),
-    siguiente: IdSchema.nullable(),
-  })
+  .object({ registros: z.array(RegistroAuditoriaSchema), siguiente: IdSchema.nullable() })
   .strict();
 export type AuditoriaRespuesta = z.infer<typeof AuditoriaRespuestaSchema>;
 
@@ -964,24 +773,13 @@ export const TicketsConsultaSchema = z
     numero: z.coerce.number().int().positive().optional(),
     desde: FechaISOSchema.optional(),
     hasta: FechaISOSchema.optional(),
-    limite: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(LIMITE_TICKETS_MAXIMO)
-      .default(50),
+    limite: z.coerce.number().int().min(1).max(LIMITE_TICKETS_MAXIMO).default(50),
   })
   .strict()
-  .refine(
-    (c) =>
-      c.desde === undefined ||
-      c.hasta === undefined ||
-      Date.parse(c.desde) < Date.parse(c.hasta),
-    {
-      path: ["hasta"],
-      message: "hasta debe ser posterior a desde.",
-    },
-  );
+  .refine((c) => c.desde === undefined || c.hasta === undefined || Date.parse(c.desde) < Date.parse(c.hasta), {
+    path: ["hasta"],
+    message: "hasta debe ser posterior a desde.",
+  });
 export type TicketsConsulta = z.infer<typeof TicketsConsultaSchema>;
 
 // --- Reimpresión (CU-22, RF-44) ---

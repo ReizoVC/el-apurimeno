@@ -461,6 +461,19 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       cliente y sus precios especiales como valor previo.
     - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
 
+39. **Precio libre en las horas adicionales** (cambia RN-18 solo para las horas). Pedido de la propietaria el
+    13/12/2026: el cajero cobra las horas extra al precio que acuerde, más o menos que el de lista.
+    - **Al ingresar:** el total ajustado puede bajar hasta el precio de la habitación (lista o especial), nunca
+      menos; lo que se ajusta son las horas.
+    - **Habitación ocupada:** se cobran una o más horas de una vez (`horas`, de 1 a 24; sin ella, 1) y el precio es
+      libre desde S/ 0. La hora adicional guarda la salida anterior y la nueva, así que anularla devuelve todas.
+    - **Motivo opcional** en estos ajustes (`AjustePuntual.motivo` admite `null`); en tienda sigue obligatorio y sin
+      bajar del total (decisión 9).
+    - **Permiso:** el mismo `rentals.manual_adjustment`. La línea AJUSTE_PUNTUAL puede ser negativa; queda en la
+      auditoría con el precio calculado y el cobrado.
+    - **Compatibilidad:** `horas` es opcional y el motivo nulo solo aparece en tickets nuevos; los POS anteriores
+      siguen cobrando una hora al alza.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

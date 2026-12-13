@@ -61,10 +61,12 @@ export const AccionAuditoriaSchema = z.enum([
 export type AccionAuditoria = z.infer<typeof AccionAuditoriaSchema>;
 export const AccionAuditoria = AccionAuditoriaSchema.enum;
 
-/** Acciones cuyo registro exige motivo (RN-12, RN-17, RF-29, RF-42). */
+/**
+ * Acciones cuyo registro exige motivo (RN-12, RN-17, RF-29, RF-42). El ajuste puntual ya no: en las horas
+ * adicionales el motivo es opcional (decisión 39); en tienda lo sigue exigiendo el dominio.
+ */
 export const ACCIONES_CON_MOTIVO: readonly AccionAuditoria[] = [
   "SALIDA_SIN_PAGO_REGISTRADA",
-  "AJUSTE_PUNTUAL_APLICADO",
   "TICKET_ANULADO",
   "MOVIMIENTO_CAJA_REGISTRADO",
   "STOCK_SALIDA",

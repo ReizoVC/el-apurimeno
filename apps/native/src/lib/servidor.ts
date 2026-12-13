@@ -197,10 +197,10 @@ export const servidor = {
       cuerpo: entrada,
       claveIdempotencia: clave,
     }),
-  cotizarHoraAdicional: (alquilerId: string) =>
+  cotizarHoraAdicional: (alquilerId: string, horas = 1) =>
     llamar(
       "GET",
-      conId(RUTAS.cotizarHoraAdicional, alquilerId),
+      `${conId(RUTAS.cotizarHoraAdicional, alquilerId)}?horas=${horas}`,
       CotizacionHoraAdicionalRespuestaSchema,
     ),
   registrarHoraAdicional: (

@@ -7,6 +7,7 @@ import {
   CerrarTurnoEntradaSchema,
   ConteoStockEntradaSchema,
   CotizacionHoraAdicionalRespuestaSchema,
+  CotizarHoraAdicionalConsultaSchema,
   CotizacionIngresoRespuestaSchema,
   CotizarIngresoEntradaSchema,
   EliminarCategoriaConsultaSchema,
@@ -174,7 +175,13 @@ export function registrarRutas(
   });
 
   app.get(RUTAS.cotizarHoraAdicional, { config: { operacion: "COBRAR_HORA_ADICIONAL" } }, async (request: ConId) =>
-    CotizacionHoraAdicionalRespuestaSchema.parse(await cotizarHoraAdicionalServicio(ctx(request), request.params.id)),
+    CotizacionHoraAdicionalRespuestaSchema.parse(
+      await cotizarHoraAdicionalServicio(
+        ctx(request),
+        request.params.id,
+        validar(CotizarHoraAdicionalConsultaSchema, request.query).horas,
+      ),
+    ),
   );
 
   app.post(RUTAS.registrarHoraAdicional, { config: { operacion: "COBRAR_HORA_ADICIONAL" } }, async (request: ConId, reply) => {

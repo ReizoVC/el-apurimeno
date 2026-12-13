@@ -70,11 +70,11 @@ export interface EfectoHoraAdicional {
  * - La cortesía queda consumida si al pagar el alquiler está en cortesía o en sobretiempo;
  *   pagar antes de vencer no la consume.
  */
-export function calcularHoraAdicional(alquiler: AlquilerParaTiempo, ahora: FechaISO): EfectoHoraAdicional {
+export function calcularHoraAdicional(alquiler: AlquilerParaTiempo, ahora: FechaISO, horas = 1): EfectoHoraAdicional {
   const estado = calcularEstadoTemporal(alquiler, ahora);
   const tipo: TipoHoraAdicional =
     estado === "EN_SOBRETIEMPO" ? "LIQUIDACION_SOBRETIEMPO" : "EXTENSION_ANTICIPADA";
-  const bloque = MINUTOS_HORA_ADICIONAL * MS_POR_MINUTO;
+  const bloque = MINUTOS_HORA_ADICIONAL * MS_POR_MINUTO * horas;
   const base = tipo === "EXTENSION_ANTICIPADA" ? ms(alquiler.salidaProgramadaEn) : ms(ahora);
 
   return {

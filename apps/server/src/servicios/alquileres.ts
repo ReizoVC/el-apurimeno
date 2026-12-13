@@ -14,7 +14,10 @@ import {
 } from "@apurimeno/contracts";
 import {
   ErrorNegocio,
+  REGLA_AJUSTE_HORAS,
   aplicarAjustePuntual,
+  reglaAjusteIngreso,
+  type ReglaAjuste,
   exigirIngresoPermitido,
   validarCodigoAutorizacion,
   armarTicketCobro,
@@ -72,11 +75,19 @@ async function preciosEspecialesDe(tx: Transaccion, clienteId: string | null) {
   return filas.map((p) => ({ ...p, creadoEn: p.creadoEn.toISOString() }));
 }
 
-/** Ajuste puntual de habitación u hora adicional: exige `rentals.manual_adjustment` (decisión 9 de contracts). */
-function conAjuste(cotizacion: Cotizacion, ajuste: AjusteEntrada | null, usuario: UsuarioAutenticado): Cotizacion {
+/**
+ * Ajuste puntual de habitación u hora adicional: exige `rentals.manual_adjustment` (decisión 9 de contracts).
+ * Las horas tienen precio libre y motivo opcional; la habitación no baja (decisión 39).
+ */
+function conAjuste(
+  cotizacion: Cotizacion,
+  ajuste: AjusteEntrada | null,
+  usuario: UsuarioAutenticado,
+  regla: ReglaAjuste,
+): Cotizacion {
   if (ajuste === null) return cotizacion;
   exigir(usuario, "AJUSTAR_PRECIO_HABITACION");
-  return aplicarAjustePuntual(cotizacion, ajuste.montoAjustado, ajuste.motivo);
+  return aplicarAjustePuntual(cotizacion, ajuste.montoAjustado, ajuste.motivo, regla);
 }
 
 async function leerTicket(tx: Transaccion, id: string) {
@@ -159,7 +170,7 @@ export async function registrarIngresoServicio(
             },
             dominio,
           );
-          const cotizacion = conAjuste(ingreso.cotizacion, entrada.ajuste, ctx.usuario);
+          const cotizacion = conAjuste(ingreso.cotizacion, entrada.ajuste, ctx.usuario, reglaAjusteIngreso(ingreso.cotizacion));
           const ticket = armarTicketCobro(
             {
               numero: await siguienteNumeroTicket(tx),
@@ -246,16 +257,17 @@ export async function registrarIngresoServicio(
 export async function cotizarHoraAdicionalServicio(
   ctx: ContextoServicio,
   alquilerId: string,
+  horas = 1,
 ): Promise<CotizacionHoraAdicionalRespuesta> {
   const alquiler = await leerAlquiler(ctx.prisma, alquilerId);
   const ahora = ctx.ahora.toISOString();
-  const efecto = calcularHoraAdicional(alquiler, ahora);
+  const efecto = calcularHoraAdicional(alquiler, ahora, horas);
   return {
     tipo: efecto.tipo,
     estadoTemporal: calcularEstadoTemporal(alquiler, ahora),
     salidaAnterior: efecto.salidaAnterior,
     salidaNueva: efecto.salidaNueva,
-    cotizacion: cotizarHoraAdicional(alquiler),
+    cotizacion: cotizarHoraAdicional(alquiler, horas),
   };
 }
 
@@ -293,7 +305,7 @@ export async function registrarHoraAdicionalServicio(
         const dominio = contextoDominio(ctx.ahora);
         const turno = await turnoAbiertoDe(tx, ctx.usuario.id);
         const alquiler = await leerAlquiler(tx, alquilerId);
-        const r = registrarHoraAdicional(alquiler, turno, dominio.ahora);
+        const r = registrarHoraAdicional(alquiler, turno, dominio.ahora, entrada.horas);
         const ticket = armarTicketCobro(
           {
             numero: await siguienteNumeroTicket(tx),
@@ -301,7 +313,7 @@ export async function registrarHoraAdicionalServicio(
             turno,
             alquilerId,
             habitacionReferenciaId: null,
-            cotizacion: conAjuste(r.cotizacion, entrada.ajuste, ctx.usuario),
+            cotizacion: conAjuste(r.cotizacion, entrada.ajuste, ctx.usuario, REGLA_AJUSTE_HORAS),
             pagos: await construirPagos(tx, entrada.pagos),
             creadoPorId: ctx.usuario.id,
           },

@@ -283,8 +283,22 @@ export const CotizacionHoraAdicionalRespuestaSchema = z
   .strict();
 export type CotizacionHoraAdicionalRespuesta = z.infer<typeof CotizacionHoraAdicionalRespuestaSchema>;
 
+/** Horas que se cobran de una vez en una habitación ocupada (decisión 39). */
+export const HorasAdicionalesSchema = z.number().int().min(1).max(24);
+
+/** `?horas=3` en la cotización de la hora adicional; sin ella, una hora. */
+export const CotizarHoraAdicionalConsultaSchema = z
+  .object({ horas: z.coerce.number().pipe(HorasAdicionalesSchema).default(1) })
+  .strict();
+export type CotizarHoraAdicionalConsulta = z.infer<typeof CotizarHoraAdicionalConsultaSchema>;
+
 export const RegistrarHoraAdicionalEntradaSchema = z
-  .object({ ajuste: AjusteEntradaSchema.nullable(), pagos: z.array(PagoEntradaSchema).min(1) })
+  .object({
+    ajuste: AjusteEntradaSchema.nullable(),
+    pagos: z.array(PagoEntradaSchema).min(1),
+    /** Sin ella, una hora: así siguen funcionando los POS anteriores. */
+    horas: HorasAdicionalesSchema.default(1),
+  })
   .strict();
 export type RegistrarHoraAdicionalEntrada = z.infer<typeof RegistrarHoraAdicionalEntradaSchema>;
 

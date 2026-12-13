@@ -22,6 +22,7 @@ import {
 } from "@apurimeno/ui/components/card";
 import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
+import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import { ESTADO_TEMPORAL } from "../componentes/estados";
@@ -75,7 +76,9 @@ export function HabitacionOcupada({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle>Habitación {habitacion.numero}</CardTitle>
+          <CardTitle>
+            <TituloHabitacion numero={habitacion.numero} antes="Habitación" />
+          </CardTitle>
           <Badge className={ESTADO_TEMPORAL[temporal].insignia}>
             {ESTADO_TEMPORAL[temporal].etiqueta}
           </Badge>

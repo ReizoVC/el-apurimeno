@@ -339,8 +339,6 @@ const porUnidad = (unidad: UnidadMedida) => {
   const abreviatura = abreviaturaUnidad(unidad);
   return abreviatura === "" ? "" : ` / ${abreviatura}`;
 };
-const conSigno = (texto: string, milesimas: number) =>
-  milesimas > 0 ? `+${texto}` : texto;
 
 /**
  * Formulario de Entrada o Salida de un producto (el conteo va en el formulario del producto, decisión 38). `stockVisto` es el stock que muestra la lista (decisión 29).

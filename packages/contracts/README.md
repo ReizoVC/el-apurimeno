@@ -512,6 +512,13 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       que no hay ganancia de las habitaciones: el Dashboard muestra lo vendido.
     - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
 
+41. **El usuario no distingue mayúsculas** (`POST /auth/login`, alta y edición de usuarios). Pedido de Reizo el
+    14/12/2026: la administradora escribía `balvina` y su cuenta es `Balvina`, y el sistema la rechazaba como si la
+    contraseña estuviera mal. El nombre de usuario se compara sin espacios a los lados y en minúsculas; se guarda y se
+    muestra tal como se creó. No se puede crear ni renombrar una cuenta cuyo nombre solo cambie en mayúsculas respecto
+    de otra (`VALIDACION`). Si en una base anterior ya hubiera dos así, ninguna de las dos entra hasta renombrar una.
+    La contraseña sí distingue mayúsculas. **Compatibilidad:** sin cambios de esquema; las apps no cambian.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

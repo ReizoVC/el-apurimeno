@@ -482,8 +482,7 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     con lo que se contó, y se guarda como `CONTEO` en el kardex, con su auditoría (`STOCK_CONTADO`), en la misma
     transacción. Reemplaza en parte la decisión 29: el stock ya no cambia solo con movimientos aparte, aunque sigue
     sin escribirse directo (siempre queda su línea de kardex). Al editar, si el stock cambió desde que se abrió el
-    producto, se rechaza. Entrada y Salida siguen; el botón Contar sale del Dashboard, la ruta `/conteo` queda. El
-    número 37 lo usa el ingreso con productos (PR #50, sin integrar).
+    producto, se rechaza. Entrada y Salida siguen; el botón Contar sale del Dashboard, la ruta `/conteo` queda.
 
 39. **Precio libre en las horas adicionales** (cambia RN-18 solo para las horas). Pedido de la propietaria el
     13/12/2026: el cajero cobra las horas extra al precio que acuerde, más o menos que el de lista.
@@ -499,8 +498,7 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       siguen cobrando una hora al alza.
 
 40. **Clientes frecuentes y ganancia de la tienda** (`GET /reportes/clientes-y-tienda`, `ReporteClientesYTienda`).
-    Pedido de la propietaria el 13/12/2026, para que el Dashboard sea más fácil de leer. El número 37 lo usa el ingreso
-    con productos (PR #50, sin integrar).
+    Pedido de la propietaria el 13/12/2026, para que el Dashboard sea más fácil de leer.
     - **Clientes:** los alquileres no anulados que ingresaron en el periodo con un cliente registrado, contados por
       cliente, con lo que dejaron (tickets vigentes de esos alquileres). Los ingresos sin cliente no cuentan. Solo los
       10 primeros. Ve los nombres quien tiene `client_pricing.manage` (el mismo permiso que el historial de

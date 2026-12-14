@@ -4,7 +4,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type KeyboardEvent,
+  type SetStateAction,
 } from "react";
 import {
   MILESIMAS_POR_UNIDAD,
@@ -30,6 +32,7 @@ import { Campo } from "../componentes/Campo";
 import { BotonCobrar } from "../componentes/BotonCobrar";
 import { CantidadEditable } from "../componentes/CantidadEditable";
 import { SelectorPago } from "../componentes/SelectorPago";
+import type { CarritoProductos } from "../componentes/ProductosIngreso";
 import {
   abreviaturaUnidad,
   cantidad as textoCantidad,
@@ -45,6 +48,13 @@ interface Props {
   metodos: readonly MetodoPago[];
   /** Habitaciones ocupadas, para asociar la venta a un huésped (opcional, RN-24). */
   ocupadas: readonly Habitacion[];
+  /** Ingreso abierto en Habitaciones: lo que se elige aquí va a ese ingreso y se cobra allá (decisión 37). */
+  ingreso: {
+    numero: string;
+    carrito: CarritoProductos;
+    onCarrito: Dispatch<SetStateAction<CarritoProductos>>;
+    onVolver: () => void;
+  } | null;
 }
 
 /**
@@ -52,13 +62,22 @@ interface Props {
  * campo de código busca el producto por código exacto y lo agrega al carrito. Huésped o público lo indica el
  * cajero (RN-22). El total que se muestra lo calcula `cotizarVenta` del dominio; el servidor lo recalcula al
  * cobrar y valida el stock (RN-26). Vender más de lo que hay pide confirmar un aviso (decisión 29 de contracts).
+ * Con un ingreso abierto, los productos van a ese ingreso a precio de huésped, salvo que el cajero pase a una
+ * venta aparte.
  */
-export function Tienda({ sesion, metodos, ocupadas }: Props) {
+export function Tienda({ sesion, metodos, ocupadas, ingreso }: Props) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [codigo, setCodigo] = useState("");
-  const [carrito, setCarrito] = useState<Map<string, number>>(new Map());
-  const [esHuesped, setEsHuesped] = useState(false);
+  const [carritoPropio, setCarritoPropio] = useState<CarritoProductos>(
+    new Map(),
+  );
+  const [aparte, setAparte] = useState(false);
+  const modoIngreso = ingreso !== null && !aparte;
+  const carrito = modoIngreso ? ingreso.carrito : carritoPropio;
+  const setCarrito = modoIngreso ? ingreso.onCarrito : setCarritoPropio;
+  const [esHuespedElegido, setEsHuesped] = useState(false);
+  const esHuesped = modoIngreso || esHuespedElegido;
   const [habitacionId, setHabitacionId] = useState<string | null>(null);
   const [ajuste, setAjuste] = useState<AjusteEntrada | null>(null);
   const [pago, setPago] = useState<PagoEntrada | null>(null);
@@ -192,258 +211,311 @@ export function Tienda({ sesion, metodos, ocupadas }: Props) {
   };
 
   return (
-    <div className="flex items-start gap-4">
-      <Card className="min-w-0 flex-1">
-        <CardHeader>
-          <CardTitle>Productos</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <Campo
-              etiqueta="Código de barras"
-              ayuda="Escanee o escriba el código y pulse Enter."
-            >
-              <Input
-                ref={campoCodigo}
-                autoFocus
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value)}
-                onKeyDown={(e) => void leerCodigo(e)}
-              />
-            </Campo>
-            <Campo etiqueta="Buscar por nombre">
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-            </Campo>
-          </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
-            {filtrados.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => agregar(p)}
-                  className="flex w-full flex-col items-start rounded-md border bg-background p-3 text-left text-sm hover:bg-muted"
-                >
-                  <span className="font-medium">{p.nombre}</span>
-                  <span className="text-muted-foreground">
-                    Público {soles(p.precioPublico)} · Huésped{" "}
-                    {soles(p.precioHuesped)}
-                  </span>
-                  {p.controlaStock && (
-                    <span
-                      className={`text-xs ${p.stock <= 0 ? "text-destructive" : "text-muted-foreground"}`}
-                    >
-                      Stock: {cantidadConUnidad(p.stock, p.unidad)}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {filtrados.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No hay productos que coincidan.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="w-[26rem] shrink-0">
-        <CardHeader>
-          <CardTitle>Venta</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 text-sm">
-          {error !== null && (
-            <Aviso tipo="error" onCerrar={() => setError(null)}>
-              {error}
-            </Aviso>
-          )}
-          {exito !== null && <Aviso tipo="exito">{exito}</Aviso>}
-          <div
-            className="flex gap-2"
-            role="radiogroup"
-            aria-label="Tipo de comprador"
-          >
-            <Button
-              type="button"
-              role="radio"
-              aria-checked={!esHuesped}
-              variant={!esHuesped ? "default" : "outline"}
-              onClick={() => setEsHuesped(false)}
-            >
-              Público
-            </Button>
-            <Button
-              type="button"
-              role="radio"
-              aria-checked={esHuesped}
-              variant={esHuesped ? "default" : "outline"}
-              onClick={() => setEsHuesped(true)}
-            >
-              Huésped
-            </Button>
-          </div>
-          {esHuesped && (
-            <Campo etiqueta="Habitación (opcional, solo como referencia)">
-              <select
-                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-                value={habitacionId ?? ""}
-                onChange={(e) =>
-                  setHabitacionId(e.target.value === "" ? null : e.target.value)
-                }
-              >
-                <option value="">Sin habitación</option>
-                {ocupadas.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.numero}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          )}
-          {items.length === 0 ? (
-            <p className="text-muted-foreground">El carrito está vacío.</p>
-          ) : (
-            <ul className="flex flex-col divide-y rounded-md border">
-              {cotizacion?.lineas.map((linea, i) => {
-                const item = items[i];
-                if (item === undefined) return null;
-                const excede =
-                  item.producto.controlaStock &&
-                  item.cantidad > item.producto.stock;
-                const abreviatura = abreviaturaUnidad(item.producto.unidad);
-                return (
-                  <li
-                    key={item.producto.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2"
-                  >
-                    <span className="min-w-0">
-                      {linea.descripcion}
-                      <span className="block text-xs text-muted-foreground">
-                        {soles(linea.precioUnitario)}{" "}
-                        {abreviatura === "" ? "c/u" : `por ${abreviatura}`}
-                        {excede
-                          ? ` · stock ${cantidadConUnidad(item.producto.stock, item.producto.unidad)}`
-                          : ""}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label={`Quitar uno de ${item.producto.nombre}`}
-                        onClick={() =>
-                          agregar(item.producto, -MILESIMAS_POR_UNIDAD)
-                        }
-                      >
-                        −
-                      </Button>
-                      {abreviatura === "" ? (
-                        <span className="w-6 text-center">
-                          {textoCantidad(item.cantidad)}
-                        </span>
-                      ) : (
-                        <CantidadEditable
-                          key={item.cantidad}
-                          milesimas={item.cantidad}
-                          etiqueta={`Cantidad de ${item.producto.nombre} en ${abreviatura}`}
-                          onCambio={(m) => fijarCantidad(item.producto, m)}
-                        />
-                      )}
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label={`Agregar uno de ${item.producto.nombre}`}
-                        onClick={() => agregar(item.producto)}
-                      >
-                        +
-                      </Button>
-                      <span className="w-20 text-right">
-                        {soles(linea.importe)}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {hayExcedidos && (
-            <div
-              role="alert"
-              className="flex flex-col gap-2 rounded-md border border-amber-500/50 bg-amber-50 p-3 text-amber-900"
-            >
-              <p className="font-medium">Stock insuficiente</p>
-              <ul>
-                {excedidos.map(({ producto, cantidad }) => (
-                  <li key={producto.id}>
-                    {producto.nombre}: hay{" "}
-                    {cantidadConUnidad(producto.stock, producto.unidad)}, se
-                    venden {cantidadConUnidad(cantidad, producto.unidad)}
-                  </li>
-                ))}
-              </ul>
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={sinStockAprobado}
-                  onChange={(e) =>
-                    setSinStockConfirmado(
-                      e.target.checked ? firmaExcedidos : null,
-                    )
-                  }
-                />
-                <span>
-                  Vender de todos modos. El stock quedará negativo y la venta
-                  quedará registrada a mi nombre.
+    <div className="flex flex-col gap-3">
+      {ingreso !== null && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-md border px-4 py-2 text-sm ${modoIngreso ? "border-sky-600 bg-sky-50 text-sky-950" : "bg-background"}`}
+        >
+          <span>
+            {modoIngreso ? (
+              <>
+                Agregando productos al ingreso de la{" "}
+                <span className="font-semibold">
+                  habitación {ingreso.numero}
                 </span>
-              </label>
-            </div>
-          )}
-          {cotizacion !== null && (
-            <>
-              <div className="flex justify-between text-base font-semibold">
-                <span>Total</span>
-                <span>{soles(total)}</span>
-              </div>
-              {tienePermiso(sesion, "store.manual_adjustment") && (
-                <AjustePuntual
-                  key={cotizacion.total}
-                  minimo={cotizacion.total}
-                  onCambio={setAjuste}
-                />
-              )}
-              <SelectorPago
-                total={total}
-                metodos={metodos}
-                onCambio={setPago}
-              />
-            </>
-          )}
-        </CardContent>
-        <CardFooter className="flex gap-2">
-          <BotonCobrar
-            total={total}
-            pago={pago}
-            metodos={metodos}
-            deshabilitado={cotizacion === null || !sinStockAprobado}
-            enviando={enviando}
-            onConfirmar={cobrar}
-          />
+                .
+              </>
+            ) : (
+              <>Ingreso de la habitación {ingreso.numero} abierto.</>
+            )}
+          </span>
           <Button
             variant="outline"
-            disabled={items.length === 0}
+            size="sm"
             onClick={() => {
-              setCarrito(new Map());
-              setSinStockConfirmado(null);
+              setExito(null);
+              setAparte(!aparte);
             }}
           >
-            Vaciar
+            {modoIngreso ? "Venta aparte" : "Agregar al ingreso"}
           </Button>
-        </CardFooter>
-      </Card>
+        </div>
+      )}
+      <div className="flex items-start gap-4">
+        <Card className="min-w-0 flex-1">
+          <CardHeader>
+            <CardTitle>Productos</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Campo
+                etiqueta="Código de barras"
+                ayuda="Escanee o escriba el código y pulse Enter."
+              >
+                <Input
+                  ref={campoCodigo}
+                  autoFocus
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value)}
+                  onKeyDown={(e) => void leerCodigo(e)}
+                />
+              </Campo>
+              <Campo etiqueta="Buscar por nombre">
+                <Input
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                />
+              </Campo>
+            </div>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
+              {filtrados.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => agregar(p)}
+                    className="flex w-full flex-col items-start rounded-md border bg-background p-3 text-left text-sm hover:bg-muted"
+                  >
+                    <span className="font-medium">{p.nombre}</span>
+                    <span className="text-muted-foreground">
+                      Público {soles(p.precioPublico)} · Huésped{" "}
+                      {soles(p.precioHuesped)}
+                    </span>
+                    {p.controlaStock && (
+                      <span
+                        className={`text-xs ${p.stock <= 0 ? "text-destructive" : "text-muted-foreground"}`}
+                      >
+                        Stock: {cantidadConUnidad(p.stock, p.unidad)}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {filtrados.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No hay productos que coincidan.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="w-[26rem] shrink-0">
+          <CardHeader>
+            <CardTitle>
+              {modoIngreso ? `Ingreso · Habitación ${ingreso.numero}` : "Venta"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            {error !== null && (
+              <Aviso tipo="error" onCerrar={() => setError(null)}>
+                {error}
+              </Aviso>
+            )}
+            {exito !== null && <Aviso tipo="exito">{exito}</Aviso>}
+            {!modoIngreso && (
+              <div
+                className="flex gap-2"
+                role="radiogroup"
+                aria-label="Tipo de comprador"
+              >
+                <Button
+                  type="button"
+                  role="radio"
+                  aria-checked={!esHuesped}
+                  variant={!esHuesped ? "default" : "outline"}
+                  onClick={() => setEsHuesped(false)}
+                >
+                  Público
+                </Button>
+                <Button
+                  type="button"
+                  role="radio"
+                  aria-checked={esHuesped}
+                  variant={esHuesped ? "default" : "outline"}
+                  onClick={() => setEsHuesped(true)}
+                >
+                  Huésped
+                </Button>
+              </div>
+            )}
+            {!modoIngreso && esHuesped && (
+              <Campo etiqueta="Habitación (opcional, solo como referencia)">
+                <select
+                  className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                  value={habitacionId ?? ""}
+                  onChange={(e) =>
+                    setHabitacionId(
+                      e.target.value === "" ? null : e.target.value,
+                    )
+                  }
+                >
+                  <option value="">Sin habitación</option>
+                  {ocupadas.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.numero}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+            )}
+            {items.length === 0 ? (
+              <p className="text-muted-foreground">
+                {modoIngreso
+                  ? "Todavía no hay productos en este ingreso."
+                  : "El carrito está vacío."}
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y rounded-md border">
+                {cotizacion?.lineas.map((linea, i) => {
+                  const item = items[i];
+                  if (item === undefined) return null;
+                  const excede =
+                    item.producto.controlaStock &&
+                    item.cantidad > item.producto.stock;
+                  const abreviatura = abreviaturaUnidad(item.producto.unidad);
+                  return (
+                    <li
+                      key={item.producto.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2"
+                    >
+                      <span className="min-w-0">
+                        {linea.descripcion}
+                        <span className="block text-xs text-muted-foreground">
+                          {soles(linea.precioUnitario)}{" "}
+                          {abreviatura === "" ? "c/u" : `por ${abreviatura}`}
+                          {excede
+                            ? ` · stock ${cantidadConUnidad(item.producto.stock, item.producto.unidad)}`
+                            : ""}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          aria-label={`Quitar uno de ${item.producto.nombre}`}
+                          onClick={() =>
+                            agregar(item.producto, -MILESIMAS_POR_UNIDAD)
+                          }
+                        >
+                          −
+                        </Button>
+                        {abreviatura === "" ? (
+                          <span className="w-6 text-center">
+                            {textoCantidad(item.cantidad)}
+                          </span>
+                        ) : (
+                          <CantidadEditable
+                            key={item.cantidad}
+                            milesimas={item.cantidad}
+                            etiqueta={`Cantidad de ${item.producto.nombre} en ${abreviatura}`}
+                            onCambio={(m) => fijarCantidad(item.producto, m)}
+                          />
+                        )}
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          aria-label={`Agregar uno de ${item.producto.nombre}`}
+                          onClick={() => agregar(item.producto)}
+                        >
+                          +
+                        </Button>
+                        <span className="w-20 text-right">
+                          {soles(linea.importe)}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {!modoIngreso && hayExcedidos && (
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-md border border-amber-500/50 bg-amber-50 p-3 text-amber-900"
+              >
+                <p className="font-medium">Stock insuficiente</p>
+                <ul>
+                  {excedidos.map(({ producto, cantidad }) => (
+                    <li key={producto.id}>
+                      {producto.nombre}: hay{" "}
+                      {cantidadConUnidad(producto.stock, producto.unidad)}, se
+                      venden {cantidadConUnidad(cantidad, producto.unidad)}
+                    </li>
+                  ))}
+                </ul>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={sinStockAprobado}
+                    onChange={(e) =>
+                      setSinStockConfirmado(
+                        e.target.checked ? firmaExcedidos : null,
+                      )
+                    }
+                  />
+                  <span>
+                    Vender de todos modos. El stock quedará negativo y la venta
+                    quedará registrada a mi nombre.
+                  </span>
+                </label>
+              </div>
+            )}
+            {modoIngreso && cotizacion !== null && (
+              <div className="flex justify-between text-base font-semibold">
+                <span>Productos (precio huésped)</span>
+                <span>{soles(cotizacion.total)}</span>
+              </div>
+            )}
+            {!modoIngreso && cotizacion !== null && (
+              <>
+                <div className="flex justify-between text-base font-semibold">
+                  <span>Total</span>
+                  <span>{soles(total)}</span>
+                </div>
+                {tienePermiso(sesion, "store.manual_adjustment") && (
+                  <AjustePuntual
+                    key={cotizacion.total}
+                    minimo={cotizacion.total}
+                    onCambio={setAjuste}
+                  />
+                )}
+                <SelectorPago
+                  total={total}
+                  metodos={metodos}
+                  onCambio={setPago}
+                />
+              </>
+            )}
+          </CardContent>
+          <CardFooter className="flex gap-2">
+            {modoIngreso ? (
+              <Button className="flex-1" onClick={ingreso.onVolver}>
+                Volver al ingreso
+              </Button>
+            ) : (
+              <BotonCobrar
+                total={total}
+                pago={pago}
+                metodos={metodos}
+                deshabilitado={cotizacion === null || !sinStockAprobado}
+                enviando={enviando}
+                onConfirmar={cobrar}
+              />
+            )}
+            <Button
+              variant="outline"
+              disabled={items.length === 0}
+              onClick={() => {
+                setCarrito(new Map());
+                setSinStockConfirmado(null);
+              }}
+            >
+              Vaciar
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type {
   AjusteEntrada,
   Cliente,
@@ -25,6 +25,7 @@ import { SelectorCliente } from "../componentes/SelectorCliente";
 import { BotonCobrar } from "../componentes/BotonCobrar";
 import {
   ProductosIngreso,
+  type CarritoProductos,
   type ProductosElegidos,
 } from "../componentes/ProductosIngreso";
 import { SelectorPago } from "../componentes/SelectorPago";
@@ -42,6 +43,11 @@ interface Props {
   metodos: readonly MetodoPago[];
   onRegistrado: (mensaje: string) => void;
   onCancelar: () => void;
+  /** Productos elegidos para este ingreso: viven en Principal para que la Tienda pueda agregar mientras está abierto. */
+  carrito: CarritoProductos;
+  onCarrito: Dispatch<SetStateAction<CarritoProductos>>;
+  /** Lleva a la pestaña Tienda para elegir productos en la cuadrícula, con este ingreso abierto. */
+  onElegirEnTienda: () => void;
 }
 
 /**
@@ -57,6 +63,9 @@ export function Ingreso({
   metodos,
   onRegistrado,
   onCancelar,
+  carrito,
+  onCarrito,
+  onElegirEnTienda,
 }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [horas, setHoras] = useState(0);
@@ -207,7 +216,12 @@ export function Ingreso({
           </div>
         </div>
 
-        <ProductosIngreso onCambio={setProductos} />
+        <ProductosIngreso
+          carrito={carrito}
+          onCarrito={onCarrito}
+          onCambio={setProductos}
+          onElegirEnTienda={onElegirEnTienda}
+        />
 
         {cotizacion === null ? (
           <p className="text-sm text-muted-foreground">Calculando precio…</p>

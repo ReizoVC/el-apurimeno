@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+} from "react";
 import { MILESIMAS_POR_UNIDAD, type Producto } from "@apurimeno/contracts";
 import { cotizarVenta, type Cotizacion } from "@apurimeno/domain";
 import { Button } from "@apurimeno/ui/components/button";
@@ -23,21 +30,30 @@ export interface ProductosElegidos {
   listo: boolean;
 }
 
+/** Cantidad en milésimas por id de producto. */
+export type CarritoProductos = Map<string, number>;
+
 const MAXIMO_SUGERENCIAS = 6;
 
 /**
  * Productos que el huésped compra al ingresar (decisión 37). Siempre a precio de huésped: el total lo calcula
  * `cotizarVenta` del dominio, y el servidor lo recalcula al cobrar. El campo busca por nombre o, con Enter, por el
- * código de barras que escribe el lector USB.
+ * código de barras que escribe el lector USB. El carrito lo guarda Principal: la pestaña Tienda también agrega a
+ * él mientras el ingreso está abierto.
  */
 export function ProductosIngreso({
+  carrito,
+  onCarrito: setCarrito,
   onCambio,
+  onElegirEnTienda,
 }: {
+  carrito: CarritoProductos;
+  onCarrito: Dispatch<SetStateAction<CarritoProductos>>;
   onCambio: (elegidos: ProductosElegidos) => void;
+  onElegirEnTienda: () => void;
 }) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [texto, setTexto] = useState("");
-  const [carrito, setCarrito] = useState<Map<string, number>>(new Map());
   const [sinStockConfirmado, setSinStockConfirmado] = useState<string | null>(
     null,
   );
@@ -53,6 +69,14 @@ export function ProductosIngreso({
     () => new Map(productos.map((p) => [p.id, p])),
     [productos],
   );
+  // Un producto agregado desde la Tienda que esta lista aún no tiene (creado después de abrir el ingreso).
+  const faltaAlguno = [...carrito.keys()].some((id) => !porId.has(id));
+  useEffect(() => {
+    if (!faltaAlguno) return;
+    servidor
+      .productos()
+      .then(setProductos, (e: unknown) => setError(mensajeDe(e)));
+  }, [faltaAlguno]);
   const items = [...carrito.entries()].flatMap(([id, cantidad]) => {
     const producto = porId.get(id);
     return producto === undefined ? [] : [{ producto, cantidad }];
@@ -86,7 +110,13 @@ export function ProductosIngreso({
       return siguiente;
     });
   const agregar = (producto: Producto, delta = MILESIMAS_POR_UNIDAD) =>
-    fijar(producto, (carrito.get(producto.id) ?? 0) + delta);
+    setCarrito((prev) => {
+      const siguiente = new Map(prev);
+      const nueva = (prev.get(producto.id) ?? 0) + delta;
+      if (nueva <= 0) siguiente.delete(producto.id);
+      else siguiente.set(producto.id, nueva);
+      return siguiente;
+    });
 
   const buscado = texto.trim().toLowerCase();
   const sugerencias =
@@ -125,7 +155,12 @@ export function ProductosIngreso({
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <span className="font-medium">Productos (opcional)</span>
+      <div className="flex items-center justify-between">
+        <span className="font-medium">Productos (opcional)</span>
+        <Button variant="outline" size="sm" onClick={onElegirEnTienda}>
+          Elegir en la tienda
+        </Button>
+      </div>
       <Input
         aria-label="Buscar o escanear un producto"
         placeholder="Nombre o código de barras"

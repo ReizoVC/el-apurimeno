@@ -80,7 +80,7 @@ const LEYENDA = [
 
 /**
  * Vista general (pedido de la propietaria, 13/12/2026: "muy confuso"). Arriba, lo de hoy en tres números; después,
- * de dónde vino la plata, las habitaciones por color y el resumen de la semana o del mes. Solo cobros vigentes,
+ * de dónde vino el dinero, las habitaciones por color y el resumen de la semana o del mes. Solo cobros vigentes,
  * como en Reportes. El día es el de Lima según la hora del servidor.
  */
 export default function VistaGeneral() {
@@ -199,7 +199,7 @@ export default function VistaGeneral() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>De dónde vino la plata hoy</CardTitle>
+            <CardTitle>De dónde vino el dinero hoy</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <BarraPartes

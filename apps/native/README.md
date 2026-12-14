@@ -31,8 +31,8 @@ Mismo patrón que `apps/cleaning`:
 | Pestaña | Qué hace |
 |---|---|
 | (sin turno) | Abrir turno con el efectivo inicial. Sin turno no se cobra (RN-32). |
-| Habitaciones | Tablero por piso. Libre → panel de ingreso; ocupada → estado en vivo, hora adicional, salida, anular, reimprimir. |
-| Tienda | Lector de código de barras, búsqueda, carrito, huésped o público, cobro. Vender más de lo que hay pide confirmar un aviso. Un producto por metro, kilo o litro lleva un campo para escribir la cantidad ("2.5"); el carrito guarda milésimas (decisión 31 de contracts). |
+| Habitaciones | Tablero por piso. Libre → panel de ingreso (con productos, decisión 37 de contracts); ocupada → estado en vivo, hora adicional, salida, anular, reimprimir. El panel de ingreso sigue abierto al cambiar de pestaña. |
+| Tienda | Lector de código de barras, búsqueda, carrito, huésped o público, cobro. Vender más de lo que hay pide confirmar un aviso. Un producto por metro, kilo o litro lleva un campo para escribir la cantidad ("2.5"); el carrito guarda milésimas (decisión 31 de contracts). Con un ingreso abierto, lo que se toca va a ese ingreso a precio de huésped y se cobra desde Habitaciones; "Venta aparte" vuelve a la venta normal. |
 | Caja | Movimientos manuales y cierre con arqueo ciego. |
 
 ## Decisiones de interfaz

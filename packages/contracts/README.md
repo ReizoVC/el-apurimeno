@@ -460,6 +460,22 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Permiso y auditoría:** `client_pricing.manage`, como vetar; motivo obligatorio, y `CLIENTE_ELIMINADO` guarda el
       cliente y sus precios especiales como valor previo.
     - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
+37. **Ingreso con productos** (`RegistrarIngresoEntrada.productos`, `RegistrarIngresoRespuesta.venta`). Pedido de Reizo
+    el 12/12/2026: al alquilar una habitación, vender también productos, con un solo total, un solo cobro y un solo
+    comprobante.
+    - **Dos tickets en una transacción:** el del ingreso (`INGRESO_ALQUILER`) y una venta a huésped (`VENTA_TIENDA`,
+      precio de huésped, `habitacionReferenciaId` de la habitación). Los reportes y el espejo separan habitaciones y
+      tienda por el origen del ticket: con un solo ticket, los productos contarían como habitación.
+    - **El pago se reparte** (`repartirPagos` del dominio): cubre primero la habitación y después los productos. Un
+      pago partido en efectivo deja todo el vuelto en la última parte; la suma de montos, recibido y vuelto no cambia.
+    - **El ajuste puntual** solo cambia la habitación, como en un ingreso sin productos.
+    - **Enlace sin columna nueva:** la venta del ingreso es la venta a huésped de esa habitación, del mismo turno y
+      usuario, creada en el mismo instante que el ticket del ingreso (RES-02 impide que una venta referencie el
+      alquiler). Con eso se reproduce la respuesta de un reintento y se compone el comprobante.
+    - **Comprobante:** el original sale combinado (los dos números, todas las líneas, un total y los pagos juntados
+      por método). Las reimpresiones y las anulaciones son de cada ticket por separado.
+    - **Compatibilidad:** `venta` vale null si no llega, pero un POS anterior, estricto, rechaza la respuesta con el
+      campo nuevo: el POS y el servidor se actualizan juntos.
 
 38. **Stock al crear y editar un producto** (`ProductoEntrada.stockContado` y `stockVisto`). Pedido de la
     propietaria el 13/12/2026: Entrada, Salida y Contar la confundían. Crear y editar producto llevan un campo Stock

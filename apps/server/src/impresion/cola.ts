@@ -2,6 +2,7 @@ import type { CausaFallaImpresora, EstadoImpresora } from "@apurimeno/contracts"
 import { componerLineasComprobante } from "@apurimeno/domain";
 import type { PrismaClient, Transaccion } from "../db.js";
 import { INCLUIR_TICKET, aConfiguracion, aMetodoPago, aTicket } from "../mapeo.js";
+import { ventaDelIngreso } from "../servicios/cobros.js";
 import { habitacionDelTicket } from "../servicios/comprobantes.js";
 import { causaDeError } from "./estado.js";
 import { comandosComprobante, OPCIONES_ESCPOS_POR_DEFECTO, PUNTOS_POR_LINEA, type OpcionesEscPos } from "./escpos.js";
@@ -93,7 +94,16 @@ export function crearColaImpresion(o: OpcionesCola): ColaImpresion {
     const ticket = aTicket(await o.prisma.ticket.findUniqueOrThrow({ where: { id: trabajo.ticketId }, include: INCLUIR_TICKET }));
     const { comprobante, impresora } = aConfiguracion(await o.prisma.configuracionGlobal.findUniqueOrThrow({ where: { id: 1 } }));
     const metodosPago = (await o.prisma.metodoPago.findMany()).map(aMetodoPago);
-    const lineas = componerLineasComprobante(ticket, {
+    // Decisión 37: el original de un ingreso con productos sale combinado con su venta. Las copias, cada una sola.
+    const tickets = [ticket];
+    if (!trabajo.esCopia && ticket.origen === "INGRESO_ALQUILER" && ticket.alquilerId !== null) {
+      const alquiler = await o.prisma.alquiler.findUnique({ where: { id: ticket.alquilerId }, select: { habitacionId: true } });
+      const ventaId = alquiler === null ? null : await ventaDelIngreso(o.prisma, ticket, alquiler.habitacionId);
+      if (ventaId !== null) {
+        tickets.push(aTicket(await o.prisma.ticket.findUniqueOrThrow({ where: { id: ventaId }, include: INCLUIR_TICKET })));
+      }
+    }
+    const lineas = componerLineasComprobante(tickets, {
       datos: comprobante,
       anchoPapelMm: impresora.anchoPapelMm,
       metodosPago,

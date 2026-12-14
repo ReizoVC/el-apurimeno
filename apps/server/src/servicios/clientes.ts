@@ -26,17 +26,28 @@ const LIMITE_BUSQUEDA = 20;
 const documentoRepetido = () =>
   new ErrorApi("VALIDACION", "documento: ya existe un cliente con ese documento (decisión 17 de contracts).");
 
+/** Texto para comparar sin tildes ni mayúsculas: "Pérez" y "PEREZ" quedan iguales. */
+const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 /**
- * Búsqueda parcial por documento o nombre (RF-34, CU-09). En SQLite, `contains` usa LIKE, que no distingue
- * mayúsculas en texto ASCII. Sin texto, devuelve los primeros clientes por nombre.
+ * Búsqueda parcial por documento o nombre (RF-34, CU-09). Cada palabra del texto tiene que estar en el nombre o en el
+ * documento, en cualquier orden y sin importar tildes ni mayúsculas: "gabriel tinco" encuentra a "Tinco Tica Gabriel".
+ * SQLite no compara sin tildes, así que se filtra aquí; con los clientes de un hotel alcanza (si pasan de varios miles,
+ * conviene una columna normalizada). Sin texto, devuelve los primeros clientes por nombre.
  */
 export async function buscarClientes(ctx: ContextoServicio, q: string | undefined): Promise<Cliente[]> {
+  const palabras = q === undefined ? [] : normalizar(q).split(/\s+/).filter((p) => p !== "");
   const filas = await ctx.prisma.cliente.findMany({
-    where: q === undefined ? {} : { OR: [{ documento: { contains: q } }, { nombre: { contains: q } }] },
     orderBy: [{ nombre: "asc" }, { documento: "asc" }],
-    take: LIMITE_BUSQUEDA,
+    ...(palabras.length === 0 ? { take: LIMITE_BUSQUEDA } : {}),
   });
-  return filas.map(aCliente);
+  return filas
+    .filter((c) => {
+      const texto = normalizar(`${c.nombre ?? ""} ${c.documento ?? ""}`);
+      return palabras.every((p) => texto.includes(p));
+    })
+    .slice(0, LIMITE_BUSQUEDA)
+    .map(aCliente);
 }
 
 /**

@@ -1,57 +1,87 @@
 "use client";
 
 import { useEffect } from "react";
-import type {
-  EstadoHabitacion,
-  EstadoTemporalAlquiler,
-} from "@apurimeno/contracts";
-import { Badge } from "@apurimeno/ui/components/badge";
+import type { Tablero } from "@apurimeno/contracts";
+
+type HabitacionTablero = Tablero["habitaciones"][number];
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@apurimeno/ui/components/card";
 import { AvisoImpresora } from "../src/componentes/AvisoImpresora";
 import { Aviso, Encabezado } from "../src/componentes/comunes";
+import { ResumenPeriodo } from "../src/componentes/ResumenPeriodo";
+import { BarraPartes, Metrica, comparacion } from "../src/componentes/resumen";
 import { useSesion } from "../src/componentes/Shell";
 import { useCarga } from "../src/lib/carga";
 import { nombresDeUsuarios } from "../src/lib/nombres";
-import { diaLima, periodoDeDias } from "@apurimeno/formato";
-import { fechaHora, hora, soles } from "@apurimeno/formato";
-import { ORIGEN_TICKET } from "../src/lib/rotulos";
+import {
+  diaLima,
+  hora,
+  inicioDiaLima,
+  nombreDia,
+  periodoDeDias,
+  soles,
+  sumarDias,
+} from "@apurimeno/formato";
 import { servidor } from "../src/lib/servidor";
 
-const ESTADOS: { estado: EstadoHabitacion; etiqueta: string; color: string }[] =
-  [
-    { estado: "LIBRE", etiqueta: "Libres", color: "text-emerald-700" },
-    { estado: "OCUPADA", etiqueta: "Ocupadas", color: "text-sky-700" },
-    {
-      estado: "PENDIENTE_LIMPIEZA",
-      etiqueta: "Por limpiar",
-      color: "text-violet-700",
-    },
-    {
-      estado: "MANTENIMIENTO",
-      etiqueta: "Mantenimiento",
-      color: "text-zinc-600",
-    },
-  ];
+/** Color y texto de cada habitación en el cuadro de "Habitaciones ahora", como en el POS. */
+function aspecto({ habitacion, alquiler }: HabitacionTablero): {
+  clase: string;
+  texto: string;
+} {
+  if (alquiler !== null) {
+    const sale = `sale ${hora(alquiler.alquiler.salidaProgramadaEn)}`;
+    switch (alquiler.estadoTemporal) {
+      case "EN_SOBRETIEMPO":
+        return {
+          clase: "border-red-600 bg-red-50 text-red-900",
+          texto: sale,
+        };
+      case "POR_VENCER":
+      case "EN_CORTESIA":
+        return {
+          clase: "border-amber-500 bg-amber-50 text-amber-900",
+          texto: sale,
+        };
+      default:
+        return { clase: "border-sky-600 bg-sky-50 text-sky-900", texto: sale };
+    }
+  }
+  switch (habitacion.estado) {
+    case "PENDIENTE_LIMPIEZA":
+      return {
+        clase: "border-violet-600 bg-violet-50 text-violet-900",
+        texto: "por limpiar",
+      };
+    case "MANTENIMIENTO":
+      return {
+        clase: "border-zinc-500 bg-zinc-100 text-zinc-700",
+        texto: "mantenimiento",
+      };
+    default:
+      return {
+        clase: "border-emerald-600 bg-emerald-50 text-emerald-900",
+        texto: "libre",
+      };
+  }
+}
 
-const TEMPORAL: Record<
-  EstadoTemporalAlquiler,
-  { etiqueta: string; clase: string }
-> = {
-  A_TIEMPO: { etiqueta: "A tiempo", clase: "bg-sky-600 text-white" },
-  POR_VENCER: { etiqueta: "Por vencer", clase: "bg-amber-500 text-black" },
-  EN_CORTESIA: { etiqueta: "En cortesía", clase: "bg-orange-600 text-white" },
-  EN_SOBRETIEMPO: { etiqueta: "Sobretiempo", clase: "bg-red-600 text-white" },
-};
+const LEYENDA = [
+  ["Libre", "bg-emerald-500"],
+  ["Ocupada", "bg-sky-600"],
+  ["Por vencer", "bg-amber-500"],
+  ["Pasada de hora", "bg-red-600"],
+  ["Por limpiar", "bg-violet-600"],
+] as const;
 
 /**
- * Vista general: un vistazo al día, no un reporte. Ocupación de ahora (tablero), turnos abiertos e ingresos
- * de hoy (día de Lima según la hora del servidor, solo cobros vigentes, como en Reportes).
+ * Vista general (pedido de la propietaria, 13/12/2026: "muy confuso"). Arriba, lo de hoy en tres números; después,
+ * de dónde vino la plata, las habitaciones por color y el resumen de la semana o del mes. Solo cobros vigentes,
+ * como en Reportes. El día es el de Lima según la hora del servidor.
  */
 export default function VistaGeneral() {
   const sesion = useSesion();
@@ -66,185 +96,179 @@ export default function VistaGeneral() {
       cajero: nombre.get(t.usuarioId) ?? t.usuarioId,
     }));
   }, [sesion]);
-  const hoy =
-    tablero.datos === null ? null : diaLima(new Date(tablero.datos.ahora));
+  const ahora = tablero.datos?.ahora ?? null;
+  const hoy = ahora === null ? null : diaLima(new Date(ahora));
   const ventas = useCarga(async () => {
-    if (hoy === null) return null;
-    const [reporte, metodos] = await Promise.all([
+    if (hoy === null || ahora === null) return null;
+    const ayer = sumarDias(hoy, -1);
+    const transcurrido =
+      new Date(ahora).getTime() - inicioDiaLima(hoy).getTime();
+    const [deHoy, deAyer, metodos] = await Promise.all([
       servidor.reporteVentas(periodoDeDias(hoy, hoy)),
+      servidor.reporteVentas({
+        desde: inicioDiaLima(ayer).toISOString(),
+        hasta: new Date(
+          inicioDiaLima(ayer).getTime() + transcurrido,
+        ).toISOString(),
+      }),
       servidor.metodosPago(),
     ]);
     return {
-      reporte,
+      deHoy,
+      deAyer,
       nombreMetodo: new Map(metodos.map((m) => [m.id, m.nombre])),
     };
-  }, [hoy]);
+  }, [hoy, ahora]);
 
   const { recargar: recargarTablero } = tablero;
   const { recargar: recargarTurnos } = turnos;
-  const { recargar: recargarVentas } = ventas;
   useEffect(() => {
+    // Al recargar el tablero cambia `ahora`, y con eso se recargan las ventas.
     const id = window.setInterval(() => {
       void recargarTablero();
       void recargarTurnos();
-      void recargarVentas();
     }, 30_000);
     return () => window.clearInterval(id);
-  }, [recargarTablero, recargarTurnos, recargarVentas]);
+  }, [recargarTablero, recargarTurnos]);
 
   const habitaciones = tablero.datos?.habitaciones ?? [];
   const ocupadas = habitaciones.filter((h) => h.alquiler !== null);
+  const pasadas = ocupadas.filter(
+    (h) => h.alquiler?.estadoTemporal === "EN_SOBRETIEMPO",
+  ).length;
+  const v = ventas.datos ?? null;
+  const origen = (o: string) =>
+    v?.deHoy.porOrigen.find((x) => x.origen === o)?.total ?? 0;
+  const vendido =
+    v === null
+      ? null
+      : comparacion(v.deHoy.total, v.deAyer.total, "ayer a esta hora");
+  const cajeros = turnos.datos ?? [];
 
   return (
     <>
       <Encabezado
-        titulo="Vista general"
+        titulo="Hoy"
         descripcion={
-          tablero.datos === null
+          ahora === null || hoy === null
             ? "Cargando…"
-            : `Hoy ${hoy ?? ""} · actualizado ${hora(tablero.datos.ahora)} (se refresca cada 30 s)`
+            : `${nombreDia(hoy)} · actualizado ${hora(ahora)}`
         }
       />
       <AvisoImpresora />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      {tablero.error !== null && <Aviso tipo="error">{tablero.error}</Aviso>}
+      {ventas.error !== null && <Aviso tipo="error">{ventas.error}</Aviso>}
+      {turnos.error !== null && <Aviso tipo="error">{turnos.error}</Aviso>}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Metrica
+          rotulo="Vendido hoy"
+          valor={v === null ? "…" : soles(v.deHoy.total)}
+          detalle={vendido?.texto}
+          tono={vendido?.tono}
+        />
+        <Metrica
+          rotulo="Habitaciones ocupadas"
+          valor={`${ocupadas.length} de ${habitaciones.length}`}
+          detalle={
+            ocupadas.length === 0
+              ? "Ninguna ocupada"
+              : pasadas === 0
+                ? "Todas a tiempo"
+                : `${pasadas} ${pasadas === 1 ? "pasada" : "pasadas"} de hora`
+          }
+          tono={pasadas > 0 ? "mal" : "neutro"}
+        />
+        <Metrica
+          rotulo={cajeros.length > 1 ? "Cajas abiertas" : "Caja abierta"}
+          valor={
+            turnos.datos === null
+              ? "…"
+              : cajeros.length === 0
+                ? "Ninguna"
+                : cajeros.map((t) => t.cajero).join(", ")
+          }
+          detalle={
+            cajeros.length === 1 && cajeros[0] !== undefined
+              ? `desde ${nombreDia(diaLima(cajeros[0].abiertoEn))}, ${hora(cajeros[0].abiertoEn)}`
+              : undefined
+          }
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
           <CardHeader>
-            <CardTitle>Ocupación ahora</CardTitle>
-            <CardDescription>
-              {habitaciones.length} habitaciones
-            </CardDescription>
+            <CardTitle>De dónde vino la plata hoy</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {tablero.error !== null && (
-              <Aviso tipo="error">{tablero.error}</Aviso>
-            )}
-            <div className="grid grid-cols-4 gap-3">
-              {ESTADOS.map(({ estado, etiqueta, color }) => (
-                <div
-                  key={estado}
-                  className="rounded-lg border bg-background p-3"
-                >
-                  <p className={`text-3xl font-bold ${color}`}>
-                    {
-                      habitaciones.filter((h) => h.habitacion.estado === estado)
-                        .length
-                    }
-                  </p>
-                  <p className="text-sm text-muted-foreground">{etiqueta}</p>
-                </div>
-              ))}
-            </div>
-            {ocupadas.length > 0 && (
-              <ul className="flex flex-col divide-y rounded-md border bg-background text-sm">
-                {ocupadas.map(({ habitacion, alquiler }) =>
-                  alquiler === null ? null : (
-                    <li
-                      key={habitacion.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2"
-                    >
-                      <span className="font-medium">
-                        Habitación {habitacion.numero}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="text-muted-foreground">
-                          ingresó {hora(alquiler.alquiler.ingresoEn)} · sale{" "}
-                          {hora(alquiler.alquiler.salidaProgramadaEn)}
-                        </span>
-                        <Badge
-                          className={TEMPORAL[alquiler.estadoTemporal].clase}
-                        >
-                          {TEMPORAL[alquiler.estadoTemporal].etiqueta}
-                        </Badge>
-                      </span>
-                    </li>
-                  ),
-                )}
-              </ul>
+          <CardContent className="flex flex-col gap-3">
+            <BarraPartes
+              partes={[
+                {
+                  rotulo: "Habitaciones",
+                  monto: origen("INGRESO_ALQUILER") + origen("HORA_ADICIONAL"),
+                  color: "bg-sky-600",
+                },
+                {
+                  rotulo: "Tienda",
+                  monto: origen("VENTA_TIENDA"),
+                  color: "bg-emerald-600",
+                },
+              ]}
+            />
+            {v !== null && v.deHoy.porMetodoPago.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {v.deHoy.porMetodoPago
+                  .map(
+                    (m) =>
+                      `${v.nombreMetodo.get(m.metodoPagoId) ?? m.metodoPagoId} ${soles(m.total)}`,
+                  )
+                  .join(" · ")}
+              </p>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Turnos abiertos</CardTitle>
-            <CardDescription>
-              El efectivo esperado no se muestra hasta el cierre (RN-34).
-            </CardDescription>
+            <CardTitle>Habitaciones ahora</CardTitle>
           </CardHeader>
-          <CardContent>
-            {turnos.error !== null && (
-              <Aviso tipo="error">{turnos.error}</Aviso>
-            )}
-            {turnos.datos !== null && turnos.datos.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No hay turnos abiertos.
-              </p>
-            )}
-            <ul className="flex flex-col gap-2 text-sm">
-              {turnos.datos?.map((t) => (
-                <li
-                  key={t.id}
-                  className="rounded-md border bg-background px-3 py-2"
-                >
-                  <p className="font-medium">{t.cajero}</p>
-                  <p className="text-muted-foreground">
-                    Desde {fechaHora(t.abiertoEn)} ·{" "}
-                    <span className="whitespace-nowrap">
-                      inicial {soles(t.efectivoInicial)}
-                    </span>
-                  </p>
-                </li>
+          <CardContent className="flex flex-col gap-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
+              {habitaciones.map((h) => {
+                const { clase, texto } = aspecto(h);
+                return (
+                  <div
+                    key={h.habitacion.id}
+                    className={`rounded-md border-2 px-1 py-1.5 text-center ${clase}`}
+                  >
+                    <p className="text-lg leading-tight font-bold">
+                      {h.habitacion.numero}
+                    </p>
+                    <p className="truncate text-[11px] leading-tight">
+                      {texto}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              {LEYENDA.map(([rotulo, color]) => (
+                <span key={rotulo} className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-block size-2.5 rounded-sm ${color}`}
+                  />
+                  {rotulo}
+                </span>
               ))}
-            </ul>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Ingresos de hoy</CardTitle>
-            <CardDescription>
-              Solo cobros vigentes: los tickets anulados y sus devoluciones no
-              cuentan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {ventas.error !== null && (
-              <Aviso tipo="error">{ventas.error}</Aviso>
-            )}
-            {ventas.datos !== null && ventas.datos !== undefined && (
-              <div className="grid gap-4 md:grid-cols-3">
-                <div>
-                  <p className="text-3xl font-bold">
-                    {soles(ventas.datos.reporte.total)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {ventas.datos.reporte.cantidadTickets} cobros
-                  </p>
-                </div>
-                <dl className="flex flex-col gap-1 text-sm">
-                  {ventas.datos.reporte.porOrigen.map((o) => (
-                    <div key={o.origen} className="flex justify-between">
-                      <dt>{ORIGEN_TICKET[o.origen]}</dt>
-                      <dd className="font-medium">{soles(o.total)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <dl className="flex flex-col gap-1 text-sm">
-                  {ventas.datos.reporte.porMetodoPago.map((m) => (
-                    <div key={m.metodoPagoId} className="flex justify-between">
-                      <dt>
-                        {ventas.datos?.nombreMetodo.get(m.metodoPagoId) ??
-                          m.metodoPagoId}
-                      </dt>
-                      <dd className="font-medium">{soles(m.total)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      {hoy !== null && ahora !== null && (
+        <ResumenPeriodo hoy={hoy} ahora={ahora} />
+      )}
     </>
   );
 }

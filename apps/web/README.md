@@ -34,7 +34,7 @@ Mismo patrón que `apps/native` y `apps/cleaning`:
 
 | Sección | Permiso | Qué hace |
 |---|---|---|
-| Vista general | `dashboard.access` | Ocupación de ahora, turnos abiertos e ingresos de hoy. Se refresca cada 30 s. Arriba, el aviso de la impresora (para quien tiene `pos.access` o `settings.manage`), solo si algo falla: `IMPRESORA_DISPOSITIVO` o `IMPRESORA_LOGO` con error al arrancar (con el motivo y qué corregir), sin impresora configurada, o la causa del último comprobante que no salió. |
+| Vista general | `dashboard.access` | Hoy en tres números (vendido contra ayer a la misma hora, habitaciones ocupadas y pasadas de hora, caja abierta), de dónde vino la plata (habitaciones y tienda, por método de pago) y las habitaciones por color. Debajo, el resumen de esta semana o este mes contra el periodo anterior a la misma altura: ventas por día o por semana, lo más vendido, clientes frecuentes y habitaciones más usadas, y la ganancia de la tienda (decisión 40: los clientes solo con `client_pricing.manage`, la ganancia solo con `inventory.manage`). Se refresca cada 30 s. Arriba, el aviso de la impresora (para quien tiene `pos.access` o `settings.manage`), solo si algo falla: `IMPRESORA_DISPOSITIVO` o `IMPRESORA_LOGO` con error al arrancar (con el motivo y qué corregir), sin impresora configurada, o la causa del último comprobante que no salió. |
 | Reportes | `reports.view` | Ventas, arqueos y ocupación de un periodo. |
 | Habitaciones | `rooms.manage` | Alta, edición, bloqueo con motivo (`rooms.maintenance`) y reactivación. |
 | Clientes y precios | `client_pricing.manage` | Búsqueda, alta y edición de clientes; precios especiales por habitación. |

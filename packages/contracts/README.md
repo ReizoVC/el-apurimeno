@@ -461,6 +461,14 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       cliente y sus precios especiales como valor previo.
     - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
 
+38. **Stock al crear y editar un producto** (`ProductoEntrada.stockContado` y `stockVisto`). Pedido de la
+    propietaria el 13/12/2026: Entrada, Salida y Contar la confundían. Crear y editar producto llevan un campo Stock
+    con lo que se contó, y se guarda como `CONTEO` en el kardex, con su auditoría (`STOCK_CONTADO`), en la misma
+    transacción. Reemplaza en parte la decisión 29: el stock ya no cambia solo con movimientos aparte, aunque sigue
+    sin escribirse directo (siempre queda su línea de kardex). Al editar, si el stock cambió desde que se abrió el
+    producto, se rechaza. Entrada y Salida siguen; el botón Contar sale del Dashboard, la ruta `/conteo` queda. El
+    número 37 lo usa el ingreso con productos (PR #50, sin integrar).
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

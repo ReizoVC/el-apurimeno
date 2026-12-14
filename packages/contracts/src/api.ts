@@ -392,9 +392,10 @@ export type EliminarCategoriaConsulta = z.infer<typeof EliminarCategoriaConsulta
 export const NOMBRE_SIN_CATEGORIA = "Sin categoría";
 
 /**
- * Alta o edición de un producto (RF-53, decisión 31). El stock no se edita aquí: solo cambia con movimientos de
- * kardex. La unidad solo se puede cambiar mientras el producto no tenga movimientos ni ventas.
- * `categoriaId` null: el producto va a la categoría `NOMBRE_SIN_CATEGORIA` (decisión 33).
+ * Alta o edición de un producto (RF-53, decisión 31). La unidad solo se puede cambiar mientras el producto no tenga
+ * movimientos ni ventas. `categoriaId` null: el producto va a la categoría `NOMBRE_SIN_CATEGORIA` (decisión 33).
+ * `stockContado` (decisión 38): lo que se contó, guardado como conteo en el kardex; null deja el stock como está. Al
+ * editar, `stockVisto` es el stock que mostraba la pantalla: si cambió, se rechaza para no pisar una venta.
  */
 export const ProductoEntradaSchema = z
   .object({
@@ -410,6 +411,8 @@ export const ProductoEntradaSchema = z
     stockMinimo: MilesimasSchema.nonnegative().nullable(),
     stockOptimo: MilesimasSchema.nonnegative().nullable(),
     activo: z.boolean(),
+    stockContado: MilesimasSchema.nonnegative().nullable().default(null),
+    stockVisto: MilesimasSchema.nullable().default(null),
   })
   .strict()
   .refine((p) => p.stockMinimo === null || p.stockOptimo === null || p.stockOptimo >= p.stockMinimo, {

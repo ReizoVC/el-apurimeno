@@ -274,28 +274,37 @@ async function validarProducto(ctx: ContextoServicio, entrada: ProductoEntrada, 
   }
 }
 
-/** Alta de producto (RF-53). Empieza sin stock: el stock solo entra por reposición (RN-25). */
+/** Los datos del producto, aparte del stock contado que viene con ellos (decisión 38). */
+function separarStock(entrada: ProductoEntrada) {
+  const { stockContado, stockVisto, ...datos } = entrada;
+  return { stockContado, stockVisto, datos };
+}
+
+/** Alta de producto (RF-53). Empieza en 0; con `stockContado`, ese conteo queda en el kardex (decisión 38). */
 export async function crearProducto(ctx: ContextoServicio, entrada: ProductoEntrada): Promise<Producto> {
   await validarProducto(ctx, entrada, null);
+  const { stockContado, datos } = separarStock(entrada);
   return ctx.prisma.$transaction(async (tx) => {
     const categoriaId = await categoriaDe(tx, entrada);
-    const producto = aProducto(await tx.producto.create({ data: { id: randomUUID(), ...entrada, categoriaId, stock: 0 } }));
+    const fila = await tx.producto.create({ data: { id: randomUUID(), ...datos, categoriaId, stock: 0 } });
     await auditar(
       tx,
-      { usuarioId: ctx.usuario.id, accion: "PRODUCTO_CREADO", tipoEntidad: "PRODUCTO", entidadId: producto.id, valorNuevo: producto },
+      { usuarioId: ctx.usuario.id, accion: "PRODUCTO_CREADO", tipoEntidad: "PRODUCTO", entidadId: fila.id, valorNuevo: aProducto(fila) },
       ctx.ahora,
     );
-    return producto;
+    if (stockContado === null || stockContado === 0) return aProducto(fila);
+    return (await aplicarMovimientoManual(tx, ctx, fila, "STOCK_CONTADO", (p) => aplicarConteoStock(p, stockContado, null))).producto;
   });
 }
 
 /**
- * Edición de producto (RF-53): datos y precios, nunca el stock. El cambio de precio queda auditado (RN-42). La unidad
- * solo cambia mientras el producto no tenga movimientos ni ventas: si no, el kardex y los tickets anteriores pasarían
- * a leerse en otra unidad (decisión 31).
+ * Edición de producto (RF-53): datos y precios; el stock solo como conteo (decisión 38). El cambio de precio queda
+ * auditado (RN-42). La unidad solo cambia mientras el producto no tenga movimientos ni ventas: si no, el kardex y los
+ * tickets anteriores pasarían a leerse en otra unidad (decisión 31).
  */
 export async function editarProducto(ctx: ContextoServicio, id: string, entrada: ProductoEntrada): Promise<Producto> {
   await validarProducto(ctx, entrada, id);
+  const { stockContado, stockVisto, datos } = separarStock(entrada);
   return ctx.prisma.$transaction(async (tx) => {
     const previa = await tx.producto.findUnique({ where: { id } });
     if (previa === null) throw noEncontrado("El producto");
@@ -306,7 +315,8 @@ export async function editarProducto(ctx: ContextoServicio, id: string, entrada:
       }
     }
     const categoriaId = await categoriaDe(tx, entrada);
-    const producto = aProducto(await tx.producto.update({ where: { id }, data: { ...entrada, categoriaId } }));
+    const fila = await tx.producto.update({ where: { id }, data: { ...datos, categoriaId } });
+    const producto = aProducto(fila);
     await auditar(
       tx,
       {
@@ -319,7 +329,11 @@ export async function editarProducto(ctx: ContextoServicio, id: string, entrada:
       },
       ctx.ahora,
     );
-    return producto;
+    if (stockContado === null || stockContado === previa.stock) return producto;
+    if (stockVisto !== previa.stock) {
+      throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El stock cambió, abra el producto de nuevo");
+    }
+    return (await aplicarMovimientoManual(tx, ctx, fila, "STOCK_CONTADO", (p) => aplicarConteoStock(p, stockContado, null))).producto;
   });
 }
 
@@ -340,36 +354,48 @@ async function moverStock(
         `El stock de ${fila.nombre} cambió de ${cantidadConUnidad(stockVisto, fila.unidad)} a ${cantidadConUnidad(fila.stock, fila.unidad)} mientras tanto. Revíselo y vuelva a intentar.`,
       );
     }
-    const efecto = calcular(aProducto(fila));
-    const [producto] = efecto.productos;
-    const [movimiento] = efecto.movimientos;
-    if (producto === undefined || movimiento === undefined) throw new Error("El dominio no devolvió el efecto del movimiento.");
-
-    const { count } = await tx.producto.updateMany({ where: { id, stock: fila.stock }, data: { stock: producto.stock } });
-    if (count === 0) throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El stock cambió; vuelva a intentar.");
-    const creado = await tx.movimientoInventario.create({
-      data: { id: randomUUID(), ...movimiento, ticketId: null, creadoPorId: ctx.usuario.id, creadoEn: ctx.ahora },
-    });
-    await auditar(
-      tx,
-      {
-        usuarioId: ctx.usuario.id,
-        accion,
-        tipoEntidad: "PRODUCTO",
-        entidadId: id,
-        valorPrevio: { stock: fila.stock },
-        valorNuevo: {
-          stock: producto.stock,
-          cantidad: movimiento.cantidad,
-          ...(movimiento.motivoSalida == null ? {} : { motivoSalida: movimiento.motivoSalida }),
-        },
-        // La auditoría exige motivo en una salida: el motivo fijo, con su detalle si lo tiene.
-        motivo: [movimiento.motivoSalida, movimiento.motivo].filter((t) => t != null && t !== "").join(": ") || null,
-      },
-      ctx.ahora,
-    );
-    return { producto, movimiento: aMovimientoInventario(creado) };
+    return aplicarMovimientoManual(tx, ctx, fila, accion, calcular);
   });
+}
+
+/** Dentro de una transacción: el cambio de stock, su línea de kardex y su auditoría. */
+async function aplicarMovimientoManual(
+  tx: Transaccion,
+  ctx: ContextoServicio,
+  fila: Parameters<typeof aProducto>[0],
+  accion: AccionAuditoria,
+  calcular: (producto: Producto) => EfectoInventario,
+): Promise<ReposicionRespuesta> {
+  const id = fila.id;
+  const efecto = calcular(aProducto(fila));
+  const [producto] = efecto.productos;
+  const [movimiento] = efecto.movimientos;
+  if (producto === undefined || movimiento === undefined) throw new Error("El dominio no devolvió el efecto del movimiento.");
+
+  const { count } = await tx.producto.updateMany({ where: { id, stock: fila.stock }, data: { stock: producto.stock } });
+  if (count === 0) throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El stock cambió; vuelva a intentar.");
+  const creado = await tx.movimientoInventario.create({
+    data: { id: randomUUID(), ...movimiento, ticketId: null, creadoPorId: ctx.usuario.id, creadoEn: ctx.ahora },
+  });
+  await auditar(
+    tx,
+    {
+      usuarioId: ctx.usuario.id,
+      accion,
+      tipoEntidad: "PRODUCTO",
+      entidadId: id,
+      valorPrevio: { stock: fila.stock },
+      valorNuevo: {
+        stock: producto.stock,
+        cantidad: movimiento.cantidad,
+        ...(movimiento.motivoSalida == null ? {} : { motivoSalida: movimiento.motivoSalida }),
+      },
+      // La auditoría exige motivo en una salida: el motivo fijo, con su detalle si lo tiene.
+      motivo: [movimiento.motivoSalida, movimiento.motivo].filter((t) => t != null && t !== "").join(": ") || null,
+    },
+    ctx.ahora,
+  );
+  return { producto, movimiento: aMovimientoInventario(creado) };
 }
 
 /** Ingreso de mercadería (CU-12, RN-25, RF-35). */

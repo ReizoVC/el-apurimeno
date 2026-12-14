@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@apurimeno/ui/components/card";
 import { Aviso } from "../componentes/Aviso";
+import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { AvisoImpresora } from "../componentes/AvisoImpresora";
 import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
@@ -247,7 +248,10 @@ export function Principal({ sesion, onSalir }: Props) {
                     <Card>
                       <CardHeader>
                         <CardTitle>
-                          Habitación {elegida.habitacion.numero}
+                          <TituloHabitacion
+                            numero={elegida.habitacion.numero}
+                            antes="Habitación"
+                          />
                         </CardTitle>
                         <CardDescription>
                           {

@@ -19,6 +19,7 @@ import {
 } from "@apurimeno/ui/components/card";
 import { Input } from "@apurimeno/ui/components/input";
 import { AjustePuntual } from "../componentes/AjustePuntual";
+import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import {
@@ -134,7 +135,9 @@ export function Ingreso({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Ingreso · Habitación {habitacion.numero}</CardTitle>
+        <CardTitle>
+          <TituloHabitacion numero={habitacion.numero} antes="Ingreso" />
+        </CardTitle>
         <CardDescription>
           {habitacion.descripcion ?? "Habitación libre"}
         </CardDescription>

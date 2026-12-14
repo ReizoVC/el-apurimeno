@@ -264,7 +264,7 @@ export function Ingreso({
             ))}
             {ajuste !== null && (
               <div className="flex justify-between text-muted-foreground">
-                <span>Precio ajustado de la habitación</span>
+                <span>Precio ajustado</span>
                 <span>{soles(ajuste.montoAjustado)}</span>
               </div>
             )}

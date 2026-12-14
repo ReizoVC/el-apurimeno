@@ -96,21 +96,17 @@ export const LineaTicketSchema = z
 export type LineaTicket = z.infer<typeof LineaTicketSchema>;
 
 /**
- * Ajuste puntual del cajero: solo al alza y con motivo (RN-17, RN-18, RN-19).
- * `montoOriginal` es el total calculado automáticamente; la diferencia va en una línea AJUSTE_PUNTUAL.
+ * Ajuste puntual del cajero (RN-17, RN-19). `montoOriginal` es el total calculado automáticamente; la diferencia
+ * va en una línea AJUSTE_PUNTUAL. El mínimo de cada caso lo pone el dominio: en tienda nunca baja del total y el
+ * motivo es obligatorio (RN-18); en las horas adicionales el precio es libre y el motivo opcional (decisión 39).
  */
 export const AjustePuntualSchema = z
   .object({
     montoOriginal: CentimosSchema,
     montoAjustado: CentimosSchema,
-    motivo: TextoRequeridoSchema,
+    motivo: TextoRequeridoSchema.nullable(),
   })
-  .strict()
-  .superRefine((a, ctx) => {
-    if (a.montoAjustado < a.montoOriginal) {
-      problema(ctx, ["montoAjustado"], "El ajuste solo puede aumentar el precio (ADJUSTMENT_BELOW_MINIMUM).");
-    }
-  });
+  .strict();
 export type AjustePuntual = z.infer<typeof AjustePuntualSchema>;
 
 /** Datos de la anulación, presentes solo en el ticket COMPENSATORIO (CU-21, RN-46). */
@@ -199,8 +195,9 @@ export const TicketSchema = z
     }
     if (t.origen === "HORA_ADICIONAL") {
       const horas = lineasDe("HORA_ADICIONAL");
-      if (horas.length !== 1 || horas[0]?.cantidad !== MILESIMAS_POR_UNIDAD) {
-        problema(ctx, ["lineas"], "Un ticket de hora adicional cobra exactamente una hora (RN-09).");
+      const cantidad = Math.abs(horas[0]?.cantidad ?? 0);
+      if (horas.length !== 1 || cantidad < MILESIMAS_POR_UNIDAD || cantidad % MILESIMAS_POR_UNIDAD !== 0) {
+        problema(ctx, ["lineas"], "Un ticket de hora adicional cobra una o más horas enteras (RN-09, decisión 39).");
       }
     }
     if (t.origen === "VENTA_TIENDA" && lineasDe("PRODUCTO").length === 0) {
@@ -210,8 +207,11 @@ export const TicketSchema = z
     if (t.tipo === "COBRO") {
       if (t.ticketOriginalId !== null) problema(ctx, ["ticketOriginalId"], "Solo un COMPENSATORIO referencia otro ticket.");
       if (t.anulacion !== null) problema(ctx, ["anulacion"], "Solo un COMPENSATORIO lleva datos de anulación.");
+      // Solo el ajuste puede ser negativo: un precio de horas por debajo del calculado (decisión 39).
       t.lineas.forEach((l, i) => {
-        if (l.precioUnitario < 0) problema(ctx, ["lineas", i, "precioUnitario"], "Un cobro no tiene importes negativos.");
+        if (l.precioUnitario < 0 && l.tipo !== "AJUSTE_PUNTUAL") {
+          problema(ctx, ["lineas", i, "precioUnitario"], "Un cobro no tiene importes negativos.");
+        }
       });
       const ajuste = lineasDe("AJUSTE_PUNTUAL")[0];
       if (t.ajustePuntual === null) {
@@ -238,7 +238,7 @@ export const TicketSchema = z
         problema(ctx, ["ajustePuntual"], "El detalle del ajuste queda en el ticket original.");
       }
       t.lineas.forEach((l, i) => {
-        if (l.precioUnitario > 0) {
+        if (l.precioUnitario > 0 && l.tipo !== "AJUSTE_PUNTUAL") {
           problema(ctx, ["lineas", i, "precioUnitario"], "Un compensatorio lleva importes inversos (≤ 0).");
         }
       });

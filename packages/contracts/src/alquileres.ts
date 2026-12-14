@@ -138,15 +138,17 @@ export const HoraAdicionalSchema = z
     if (anterior === null || nueva === null || pago === null) return;
     const bloque = MINUTOS_HORA_ADICIONAL * MS_POR_MINUTO;
 
-    if (h.tipo === "EXTENSION_ANTICIPADA" && nueva !== anterior + bloque) {
-      problema(ctx, ["salidaNueva"], "Una extensión anticipada suma una hora a la salida anterior (RN-08).");
+    // Una o más horas enteras por cobro (decisión 39).
+    const horasEnteras = (desde: number) => nueva - desde >= bloque && (nueva - desde) % bloque === 0;
+    if (h.tipo === "EXTENSION_ANTICIPADA" && !horasEnteras(anterior)) {
+      problema(ctx, ["salidaNueva"], "Una extensión anticipada suma horas enteras a la salida anterior (RN-08).");
     }
     if (h.tipo === "LIQUIDACION_SOBRETIEMPO") {
       if (pago <= anterior) {
         problema(ctx, ["creadoEn"], "Una liquidación de sobretiempo ocurre después de la salida anterior.");
       }
-      if (nueva !== pago + bloque) {
-        problema(ctx, ["salidaNueva"], "En sobretiempo, la nueva salida es el momento del pago más una hora (RN-06).");
+      if (!horasEnteras(pago)) {
+        problema(ctx, ["salidaNueva"], "En sobretiempo, la nueva salida es el momento del pago más las horas (RN-06).");
       }
     }
   });

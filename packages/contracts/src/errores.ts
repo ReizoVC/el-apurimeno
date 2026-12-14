@@ -43,7 +43,7 @@ export const MENSAJE_ERROR_NEGOCIO: Readonly<Record<CodigoErrorNegocio, string>>
   CLIENT_ROOM_PRICE_ALREADY_EXISTS:
     "Este cliente ya tiene un precio especial para esta habitación; edítelo en lugar de crear otro.",
   ADJUSTMENT_BELOW_MINIMUM:
-    "El ajuste no puede ser menor al precio que corresponde automáticamente.",
+    "El precio es menor al permitido.",
   INSUFFICIENT_STOCK: "No hay stock suficiente del producto.",
   TICKET_ALREADY_VOIDED: "Este ticket ya fue anulado.",
   CLIENT_BANNED: "Este cliente está vetado: solo puede entrar con un código de autorización de un Administrador.",

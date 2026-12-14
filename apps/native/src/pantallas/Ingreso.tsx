@@ -228,9 +228,14 @@ export function Ingreso({
 
         {cotizacion !== null &&
           tienePermiso(sesion, "rentals.manual_adjustment") && (
+            // Las horas tienen precio libre; la habitación no baja (decisión 39 de contracts).
             <AjustePuntual
               key={cotizacion.total}
-              minimo={cotizacion.total}
+              minimo={
+                cotizacion.lineas.find((l) => l.tipo === "BASE_HABITACION")
+                  ?.importe ?? cotizacion.total
+              }
+              motivoObligatorio={false}
               onCambio={setAjuste}
             />
           )}

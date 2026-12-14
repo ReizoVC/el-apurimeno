@@ -281,6 +281,7 @@ function HoraAdicional({
   onTerminado: (salidaNueva: string) => void;
   onVolver: () => void;
 }) {
+  const [horas, setHoras] = useState(1);
   const [cotizacion, setCotizacion] =
     useState<CotizacionHoraAdicionalRespuesta | null>(null);
   const [ajuste, setAjuste] = useState<AjusteEntrada | null>(null);
@@ -290,10 +291,11 @@ function HoraAdicional({
   const [clave, renovarClave] = useClaveIdempotencia();
 
   useEffect(() => {
+    setCotizacion(null);
     servidor
-      .cotizarHoraAdicional(alquilerId)
+      .cotizarHoraAdicional(alquilerId, horas)
       .then(setCotizacion, (e: unknown) => setError(mensajeDe(e)));
-  }, [alquilerId]);
+  }, [alquilerId, horas]);
 
   const total = ajuste?.montoAjustado ?? cotizacion?.cotizacion.total ?? 0;
 
@@ -304,7 +306,7 @@ function HoraAdicional({
     try {
       const r = await servidor.registrarHoraAdicional(
         alquilerId,
-        { ajuste, pagos: [{ ...pago, monto: total }] },
+        { ajuste, horas, pagos: [{ ...pago, monto: total }] },
         clave,
       );
       renovarClave();
@@ -320,6 +322,26 @@ function HoraAdicional({
     <>
       <CardContent className="flex flex-col gap-3 text-sm">
         {error !== null && <Aviso tipo="error">{error}</Aviso>}
+        <div className="flex items-center gap-2">
+          <span className="font-medium">Horas</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={horas <= 1}
+            onClick={() => setHoras(horas - 1)}
+          >
+            −
+          </Button>
+          <span className="w-8 text-center text-lg font-semibold">{horas}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={horas >= 24}
+            onClick={() => setHoras(horas + 1)}
+          >
+            +
+          </Button>
+        </div>
         {cotizacion === null ? (
           <p className="text-muted-foreground">Calculando…</p>
         ) : (
@@ -327,7 +349,7 @@ function HoraAdicional({
             <div className="rounded-md bg-muted/50 p-3">
               <p className="font-medium">
                 {cotizacion.tipo === "EXTENSION_ANTICIPADA"
-                  ? "Extiende la estadía una hora"
+                  ? `Extiende la estadía ${horas === 1 ? "una hora" : `${horas} horas`}`
                   : "Liquida el sobretiempo"}
               </p>
               <p className="text-muted-foreground">
@@ -343,7 +365,8 @@ function HoraAdicional({
             </div>
             {tienePermiso(sesion, "rentals.manual_adjustment") && (
               <AjustePuntual
-                minimo={cotizacion.cotizacion.total}
+                minimo={0}
+                motivoObligatorio={false}
                 onCambio={setAjuste}
               />
             )}

@@ -1,6 +1,5 @@
 import {
   AlquilerSchema,
-  MINUTOS_HORA_ADICIONAL,
   type Alquiler,
   type FechaISO,
   type Habitacion,
@@ -11,7 +10,7 @@ import {
 import { asegurarTurnoAbierto } from "./caja.js";
 import { ErrorNegocio } from "./errores.js";
 import { liberarPorAnulacion, liberarPorSalida, ocuparHabitacion } from "./habitaciones.js";
-import { MS_POR_MINUTO, iso, motivoRequerido, ms } from "./interno.js";
+import { iso, motivoRequerido, ms } from "./interno.js";
 import {
   cotizarHoraAdicional,
   cotizarIngreso,
@@ -82,10 +81,18 @@ export interface ResultadoHoraAdicional {
   cotizacion: Cotizacion;
 }
 
-/** Cobra una hora adicional durante la estadía (CU-05; RN-06 a RN-10, RN-32, decisión 13 de contracts). */
-export function registrarHoraAdicional(alquiler: Alquiler, turno: Turno, ahora: FechaISO): ResultadoHoraAdicional {
+/**
+ * Cobra una o más horas adicionales durante la estadía (CU-05; RN-06 a RN-10, RN-32, decisiones 13 y 39 de
+ * contracts).
+ */
+export function registrarHoraAdicional(
+  alquiler: Alquiler,
+  turno: Turno,
+  ahora: FechaISO,
+  horas = 1,
+): ResultadoHoraAdicional {
   asegurarTurnoAbierto(turno);
-  const efecto = calcularHoraAdicional(alquiler, ahora);
+  const efecto = calcularHoraAdicional(alquiler, ahora, horas);
   return {
     alquiler: AlquilerSchema.parse({
       ...alquiler,
@@ -93,7 +100,7 @@ export function registrarHoraAdicional(alquiler: Alquiler, turno: Turno, ahora: 
       cortesiaConsumida: efecto.cortesiaConsumida,
     }),
     efecto,
-    cotizacion: cotizarHoraAdicional(alquiler),
+    cotizacion: cotizarHoraAdicional(alquiler, horas),
   };
 }
 
@@ -172,13 +179,14 @@ export function aplicarAnulacionHoraAdicional(
   }
   if (alquiler.estado !== "ABIERTO") return alquiler;
 
-  const bloque = MINUTOS_HORA_ADICIONAL * MS_POR_MINUTO;
   let salida = ms(
     calcularSalidaInicial(alquiler.ingresoEn, alquiler.parametrosAplicados, alquiler.horasAdicionalesAlIngreso),
   );
   const enOrden = [...horasAdicionalesVigentes].sort((a, b) => ms(a.creadoEn) - ms(b.creadoEn));
+  // Cada cobro suma lo que sumó al pagarse: una hora, o varias desde la decisión 39.
   for (const hora of enOrden) {
-    salida = hora.tipo === "EXTENSION_ANTICIPADA" ? salida + bloque : ms(hora.creadoEn) + bloque;
+    const desde = hora.tipo === "EXTENSION_ANTICIPADA" ? ms(hora.salidaAnterior) : ms(hora.creadoEn);
+    salida = (hora.tipo === "EXTENSION_ANTICIPADA" ? salida : ms(hora.creadoEn)) + ms(hora.salidaNueva) - desde;
   }
   return AlquilerSchema.parse({ ...alquiler, salidaProgramadaEn: iso(salida) });
 }

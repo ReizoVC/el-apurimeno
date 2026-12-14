@@ -85,3 +85,26 @@ export async function siguienteNumeroTicket(tx: Transaccion): Promise<number> {
   const ultimo = await tx.ticket.aggregate({ _max: { numero: true } });
   return (ultimo._max.numero ?? 0) + 1;
 }
+
+/**
+ * La venta cobrada junto con un ingreso (decisión 37 de contracts): la venta a huésped de la habitación del ingreso,
+ * del mismo turno y usuario, creada en el mismo instante. null si el ingreso no trajo productos.
+ */
+export async function ventaDelIngreso(
+  db: PrismaClient | Transaccion,
+  ingreso: { turnoId: string; creadoPorId: string; creadoEn: Date | string },
+  habitacionId: string,
+): Promise<string | null> {
+  const venta = await db.ticket.findFirst({
+    where: {
+      tipo: "COBRO",
+      origen: "VENTA_TIENDA",
+      turnoId: ingreso.turnoId,
+      creadoPorId: ingreso.creadoPorId,
+      creadoEn: new Date(ingreso.creadoEn),
+      habitacionReferenciaId: habitacionId,
+    },
+    select: { id: true },
+  });
+  return venta?.id ?? null;
+}

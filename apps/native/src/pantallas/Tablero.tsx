@@ -62,13 +62,13 @@ export function Tablero({ tablero, seleccionada, onSeleccionar }: Props) {
                   type="button"
                   onClick={() => onSeleccionar(habitacion.id)}
                   aria-pressed={seleccionada === habitacion.id}
-                  className={`flex min-h-28 flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-shadow hover:shadow-md ${estilo.tarjeta} ${
+                  className={`flex min-h-28 flex-col items-start gap-1 rounded-xl border-[3px] p-3 text-left transition-shadow hover:shadow-md ${estilo.tarjeta} ${
                     seleccionada === habitacion.id
                       ? "ring-2 ring-foreground ring-offset-2"
                       : ""
                   }`}
                 >
-                  <span className="text-2xl font-bold leading-none">
+                  <span className="text-4xl font-bold leading-none">
                     {habitacion.numero}
                   </span>
                   <Badge className={estilo.insignia}>

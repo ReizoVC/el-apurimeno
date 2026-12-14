@@ -218,3 +218,20 @@ describe("Comprobante impreso (RN-38, RN-39, RF-44, RF-55)", () => {
     ]);
   });
 });
+
+describe("Comprobante combinado de un ingreso con productos (decisión 37)", () => {
+  it("lleva los dos números, todas las líneas, un total y el pago en efectivo juntado", () => {
+    const a = venta();
+    const b = { ...venta(), numero: 124, total: 700 };
+    // El pago partido: 700 de 700 en el primero, y 700 con 1300 recibidos (vuelto 600) en el segundo.
+    const primero = { ...a, pagos: [{ ...a.pagos[0]!, monto: 700, montoRecibido: 700, vuelto: 0 }] };
+    const segundo = { ...b, pagos: [{ ...b.pagos[0]!, monto: 700, montoRecibido: 1300, vuelto: 600 }] };
+    const texto = componerComprobante([primero, segundo], opciones).join("\n");
+    expect(texto).toContain("Tickets 123 y 124");
+    expect(texto).toMatch(/TOTAL\s+S\/ 14\.00/);
+    expect(texto).toMatch(/Efectivo\s+S\/ 14\.00/);
+    expect(texto).toMatch(/Recibido\s+S\/ 20\.00/);
+    expect(texto).toMatch(/Vuelto\s+S\/ 6\.00/);
+    expect(texto.match(/Efectivo/g)).toHaveLength(1);
+  });
+});

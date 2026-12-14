@@ -267,7 +267,8 @@ function TicketDetalle({ t, d }: { t: Ticket; d: DetalleAlquiler }) {
       {t.ajustePuntual !== null && (
         <p className="mt-2 text-sm text-muted-foreground">
           Precio ajustado de {soles(t.ajustePuntual.montoOriginal)} a{" "}
-          {soles(t.ajustePuntual.montoAjustado)}: {t.ajustePuntual.motivo}
+          {soles(t.ajustePuntual.montoAjustado)}
+          {t.ajustePuntual.motivo !== null && `: ${t.ajustePuntual.motivo}`}
         </p>
       )}
       {t.anulacion !== null && (

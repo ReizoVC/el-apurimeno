@@ -74,6 +74,7 @@ export const RUTAS = {
   reporteVentas: "/reportes/ventas",
   reporteArqueos: "/reportes/arqueos",
   reporteOcupacion: "/reportes/ocupacion",
+  reporteClientesYTienda: "/reportes/clientes-y-tienda",
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
   marcarHabitacionLista: "/habitaciones/:id/lista",
@@ -258,16 +259,39 @@ export const CotizacionIngresoRespuestaSchema = CotizacionSchema.extend({
 }).strict();
 export type CotizacionIngresoRespuesta = z.infer<typeof CotizacionIngresoRespuestaSchema>;
 
+/**
+ * Productos que el huésped compra al ingresar (decisión 37): se cobran con la habitación, a precio de huésped, en
+ * un ticket de venta aparte. `confirmarSinStock`, como en la tienda (decisión 29).
+ */
+export const ProductosIngresoEntradaSchema = z
+  .object({
+    items: z.array(z.object({ productoId: IdSchema, cantidadMilesimas: MilesimasSchema.positive() }).strict()).min(1),
+    confirmarSinStock: z.boolean().default(false),
+  })
+  .strict();
+export type ProductosIngresoEntrada = z.infer<typeof ProductosIngresoEntradaSchema>;
+
+/**
+ * Ingreso cobrado. Con `productos` (decisión 37), `pagos` cubre la habitación más los productos: el servidor los
+ * reparte entre los dos tickets, y el ajuste solo cambia el precio de la habitación.
+ */
 export const RegistrarIngresoEntradaSchema = CotizarIngresoEntradaSchema.extend({
   ajuste: AjusteEntradaSchema.nullable(),
   pagos: z.array(PagoEntradaSchema).min(1),
   /** Obligatorio si el cliente está vetado: código `INGRESO_CLIENTE_VETADO` de un Administrador (decisión 35). */
   codigoAutorizacion: z.string().nullable().optional(),
+  productos: ProductosIngresoEntradaSchema.nullable().optional(),
 }).strict();
 export type RegistrarIngresoEntrada = z.infer<typeof RegistrarIngresoEntradaSchema>;
 
 export const RegistrarIngresoRespuestaSchema = z
-  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema, ticket: TicketSchema })
+  .object({
+    alquiler: AlquilerSchema,
+    habitacion: HabitacionSchema,
+    ticket: TicketSchema,
+    /** El ticket de venta de los productos (decisión 37); null si el ingreso no trajo productos. */
+    venta: TicketSchema.nullable().default(null),
+  })
   .strict();
 export type RegistrarIngresoRespuesta = z.infer<typeof RegistrarIngresoRespuestaSchema>;
 
@@ -283,8 +307,22 @@ export const CotizacionHoraAdicionalRespuestaSchema = z
   .strict();
 export type CotizacionHoraAdicionalRespuesta = z.infer<typeof CotizacionHoraAdicionalRespuestaSchema>;
 
+/** Horas que se cobran de una vez en una habitación ocupada (decisión 39). */
+export const HorasAdicionalesSchema = z.number().int().min(1).max(24);
+
+/** `?horas=3` en la cotización de la hora adicional; sin ella, una hora. */
+export const CotizarHoraAdicionalConsultaSchema = z
+  .object({ horas: z.coerce.number().pipe(HorasAdicionalesSchema).default(1) })
+  .strict();
+export type CotizarHoraAdicionalConsulta = z.infer<typeof CotizarHoraAdicionalConsultaSchema>;
+
 export const RegistrarHoraAdicionalEntradaSchema = z
-  .object({ ajuste: AjusteEntradaSchema.nullable(), pagos: z.array(PagoEntradaSchema).min(1) })
+  .object({
+    ajuste: AjusteEntradaSchema.nullable(),
+    pagos: z.array(PagoEntradaSchema).min(1),
+    /** Sin ella, una hora: así siguen funcionando los POS anteriores. */
+    horas: HorasAdicionalesSchema.default(1),
+  })
   .strict();
 export type RegistrarHoraAdicionalEntrada = z.infer<typeof RegistrarHoraAdicionalEntradaSchema>;
 
@@ -392,9 +430,10 @@ export type EliminarCategoriaConsulta = z.infer<typeof EliminarCategoriaConsulta
 export const NOMBRE_SIN_CATEGORIA = "Sin categoría";
 
 /**
- * Alta o edición de un producto (RF-53, decisión 31). El stock no se edita aquí: solo cambia con movimientos de
- * kardex. La unidad solo se puede cambiar mientras el producto no tenga movimientos ni ventas.
- * `categoriaId` null: el producto va a la categoría `NOMBRE_SIN_CATEGORIA` (decisión 33).
+ * Alta o edición de un producto (RF-53, decisión 31). La unidad solo se puede cambiar mientras el producto no tenga
+ * movimientos ni ventas. `categoriaId` null: el producto va a la categoría `NOMBRE_SIN_CATEGORIA` (decisión 33).
+ * `stockContado` (decisión 38): lo que se contó, guardado como conteo en el kardex; null deja el stock como está. Al
+ * editar, `stockVisto` es el stock que mostraba la pantalla: si cambió, se rechaza para no pisar una venta.
  */
 export const ProductoEntradaSchema = z
   .object({
@@ -410,6 +449,8 @@ export const ProductoEntradaSchema = z
     stockMinimo: MilesimasSchema.nonnegative().nullable(),
     stockOptimo: MilesimasSchema.nonnegative().nullable(),
     activo: z.boolean(),
+    stockContado: MilesimasSchema.nonnegative().nullable().default(null),
+    stockVisto: MilesimasSchema.nullable().default(null),
   })
   .strict()
   .refine((p) => p.stockMinimo === null || p.stockOptimo === null || p.stockOptimo >= p.stockMinimo, {
@@ -610,6 +651,42 @@ export const ReporteOcupacionSchema = z
   })
   .strict();
 export type ReporteOcupacion = z.infer<typeof ReporteOcupacionSchema>;
+
+/**
+ * Clientes frecuentes y ganancia de la tienda del periodo (decisión 40). `clientes`: los que tienen alquileres no
+ * anulados que ingresaron en el periodo, de más a menos alquileres (los 10 primeros); null si el usuario no gestiona
+ * clientes. `tienda`: líneas de producto de los tickets vigentes; la ganancia usa el costo actual de cada producto y
+ * solo cubre los que tienen costo (`ventaConCosto`); null si el usuario no gestiona productos.
+ */
+export const ReporteClientesYTiendaSchema = z
+  .object({
+    clientes: z
+      .array(
+        z
+          .object({
+            clienteId: IdSchema,
+            documento: z.string().nullable(),
+            nombre: z.string().nullable(),
+            alquileres: z.number().int().positive(),
+            /** Tickets vigentes de esos alquileres: ingreso, horas adicionales y productos cobrados con el ingreso. */
+            ingresos: CentimosSchema,
+          })
+          .strict(),
+      )
+      .nullable(),
+    tienda: z
+      .object({
+        venta: CentimosSchema,
+        ventaConCosto: CentimosSchema,
+        costo: CentimosSchema,
+        /** Puede ser negativa si se vendió por debajo del costo. */
+        ganancia: z.number().int(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ReporteClientesYTienda = z.infer<typeof ReporteClientesYTiendaSchema>;
 
 // --- Habitaciones y limpieza (CU-13 a CU-17) ---
 

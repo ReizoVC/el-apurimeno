@@ -109,22 +109,55 @@ export function cotizarIngreso(datos: DatosCotizacionIngreso): CotizacionIngreso
  * Una hora adicional al precio copiado al ingreso del alquiler (RN-09, RN-10, RN-43).
  * No depende del precio de la habitación ni del precio especial del cliente.
  */
-export function cotizarHoraAdicional(alquiler: Pick<Alquiler, "parametrosAplicados">): Cotizacion {
-  const lineas = [linea("HORA_ADICIONAL", "Hora adicional", UNA, alquiler.parametrosAplicados.precioHoraAdicional)];
+export function cotizarHoraAdicional(alquiler: Pick<Alquiler, "parametrosAplicados">, horas = 1): Cotizacion {
+  asegurarHoras(horas);
+  const descripcion = horas === 1 ? "Hora adicional" : "Horas adicionales";
+  const lineas = [linea("HORA_ADICIONAL", descripcion, horas * UNA, alquiler.parametrosAplicados.precioHoraAdicional)];
   return { lineas, total: sumar(lineas), ajustePuntual: null };
 }
 
+/** Horas que se cobran de una vez (decisión 39 de contracts). */
+export function asegurarHoras(horas: number): void {
+  if (!Number.isSafeInteger(horas) || horas < 1 || horas > 24) {
+    throw new RangeError(`Horas adicionales inválidas: ${horas}`);
+  }
+}
+
+/** Hasta dónde puede bajar un ajuste y si exige motivo. Sin regla: RN-18, solo al alza y con motivo. */
+export interface ReglaAjuste {
+  minimo: Centimos;
+  motivoObligatorio: boolean;
+}
+
 /**
- * Ajuste puntual del cajero (RN-17, RN-18, RN-19, RF-19, RF-20): solo al alza y con motivo.
+ * Mínimo del ajuste de un ingreso: el precio de la habitación. Las horas pagadas al ingreso tienen precio libre
+ * (decisión 39 de contracts), la habitación no.
+ */
+export function reglaAjusteIngreso(cotizacion: Cotizacion): ReglaAjuste {
+  const base = cotizacion.lineas.find((l) => l.tipo === "BASE_HABITACION");
+  return { minimo: base?.importe ?? cotizacion.total, motivoObligatorio: false };
+}
+
+/** Las horas adicionales en una habitación ocupada tienen precio libre y motivo opcional (decisión 39). */
+export const REGLA_AJUSTE_HORAS: ReglaAjuste = { minimo: 0, motivoObligatorio: false };
+
+/**
+ * Ajuste puntual del cajero (RN-17, RN-18, RN-19, RF-19, RF-20). Por defecto solo al alza y con motivo; las horas
+ * adicionales pasan su propia regla (decisión 39 de contracts).
  * Devuelve una cotización nueva; la original no cambia y nada queda guardado como regla.
  */
-export function aplicarAjustePuntual(cotizacion: Cotizacion, montoAjustado: number, motivo: string): Cotizacion {
+export function aplicarAjustePuntual(
+  cotizacion: Cotizacion,
+  montoAjustado: number,
+  motivo: string | null,
+  regla: ReglaAjuste = { minimo: cotizacion.total, motivoObligatorio: true },
+): Cotizacion {
   if (cotizacion.ajustePuntual !== null) {
     throw new RangeError("La cotización ya tiene un ajuste puntual.");
   }
-  const motivoLimpio = motivoRequerido(motivo);
+  const motivoLimpio = regla.motivoObligatorio ? motivoRequerido(motivo) : motivo?.trim() || null;
   asegurarCentimos(montoAjustado, "montoAjustado");
-  if (montoAjustado < cotizacion.total) throw new ErrorNegocio("ADJUSTMENT_BELOW_MINIMUM");
+  if (montoAjustado < regla.minimo) throw new ErrorNegocio("ADJUSTMENT_BELOW_MINIMUM");
 
   const diferencia = montoAjustado - cotizacion.total;
   return {

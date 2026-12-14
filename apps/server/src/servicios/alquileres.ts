@@ -14,7 +14,10 @@ import {
 } from "@apurimeno/contracts";
 import {
   ErrorNegocio,
+  REGLA_AJUSTE_HORAS,
   aplicarAjustePuntual,
+  reglaAjusteIngreso,
+  type ReglaAjuste,
   exigirIngresoPermitido,
   validarCodigoAutorizacion,
   armarTicketCobro,
@@ -27,6 +30,7 @@ import {
   registrarHoraAdicional,
   registrarSalida,
   registrarSalidaSinPago,
+  repartirPagos,
   type Cotizacion,
 } from "@apurimeno/domain";
 import { exigir, type UsuarioAutenticado } from "../auth.js";
@@ -46,8 +50,9 @@ import {
 } from "../mapeo.js";
 import { encolarComprobante } from "../impresion/cola.js";
 import { buscarCodigo, type SecretoCodigos } from "./codigos.js";
-import { construirPagos, siguienteNumeroTicket, unaSolaVez } from "./cobros.js";
+import { construirPagos, siguienteNumeroTicket, unaSolaVez, ventaDelIngreso } from "./cobros.js";
 import { contextoDominio, noEncontrado, parametrosVigentes, type ContextoServicio } from "./contexto.js";
+import { guardarVenta, prepararVenta } from "./tienda.js";
 import { turnoAbiertoDe } from "./turnos.js";
 
 // Orquesta @apurimeno/domain con la base de datos: lee, llama a la regla pura y persiste el resultado
@@ -72,11 +77,19 @@ async function preciosEspecialesDe(tx: Transaccion, clienteId: string | null) {
   return filas.map((p) => ({ ...p, creadoEn: p.creadoEn.toISOString() }));
 }
 
-/** Ajuste puntual de habitación u hora adicional: exige `rentals.manual_adjustment` (decisión 9 de contracts). */
-function conAjuste(cotizacion: Cotizacion, ajuste: AjusteEntrada | null, usuario: UsuarioAutenticado): Cotizacion {
+/**
+ * Ajuste puntual de habitación u hora adicional: exige `rentals.manual_adjustment` (decisión 9 de contracts).
+ * Las horas tienen precio libre y motivo opcional; la habitación no baja (decisión 39).
+ */
+function conAjuste(
+  cotizacion: Cotizacion,
+  ajuste: AjusteEntrada | null,
+  usuario: UsuarioAutenticado,
+  regla: ReglaAjuste,
+): Cotizacion {
   if (ajuste === null) return cotizacion;
   exigir(usuario, "AJUSTAR_PRECIO_HABITACION");
-  return aplicarAjustePuntual(cotizacion, ajuste.montoAjustado, ajuste.motivo);
+  return aplicarAjustePuntual(cotizacion, ajuste.montoAjustado, ajuste.motivo, regla);
 }
 
 async function leerTicket(tx: Transaccion, id: string) {
@@ -111,7 +124,9 @@ export async function cotizarIngresoServicio(
 async function reproducirIngreso(ctx: ContextoServicio, ticketId: string): Promise<RegistrarIngresoRespuesta> {
   const ticket = await leerTicket(ctx.prisma, ticketId);
   const alquiler = await leerAlquiler(ctx.prisma, ticket.alquilerId ?? "");
-  return { alquiler, habitacion: await leerHabitacion(ctx.prisma, alquiler.habitacionId), ticket };
+  const ventaId = await ventaDelIngreso(ctx.prisma, ticket, alquiler.habitacionId);
+  const venta = ventaId === null ? null : await leerTicket(ctx.prisma, ventaId);
+  return { alquiler, habitacion: await leerHabitacion(ctx.prisma, alquiler.habitacionId), ticket, venta };
 }
 
 /**
@@ -159,7 +174,21 @@ export async function registrarIngresoServicio(
             },
             dominio,
           );
-          const cotizacion = conAjuste(ingreso.cotizacion, entrada.ajuste, ctx.usuario);
+          const cotizacion = conAjuste(ingreso.cotizacion, entrada.ajuste, ctx.usuario, reglaAjusteIngreso(ingreso.cotizacion));
+          // Decisión 37: los productos van en una venta a huésped aparte, y el pago se reparte entre los dos tickets.
+          const venta =
+            entrada.productos == null
+              ? null
+              : await prepararVenta(tx, ctx, {
+                  items: entrada.productos.items,
+                  esHuesped: true,
+                  habitacionReferenciaId: ingreso.habitacion.id,
+                  ajuste: null,
+                  confirmarSinStock: entrada.productos.confirmarSinStock,
+                });
+          const pagos = await construirPagos(tx, entrada.pagos);
+          const [pagosIngreso = [], pagosVenta = []] =
+            venta === null ? [pagos] : repartirPagos(pagos, [cotizacion.total, venta.cotizacion.total]);
           const ticket = armarTicketCobro(
             {
               numero: await siguienteNumeroTicket(tx),
@@ -168,7 +197,7 @@ export async function registrarIngresoServicio(
               alquilerId: ingreso.alquiler.id,
               habitacionReferenciaId: null,
               cotizacion,
-              pagos: await construirPagos(tx, entrada.pagos),
+              pagos: pagosIngreso,
               creadoPorId: ctx.usuario.id,
             },
             dominio,
@@ -181,7 +210,10 @@ export async function registrarIngresoServicio(
           if (ocupada.count === 0) throw new ErrorNegocio("ROOM_NOT_AVAILABLE");
           await tx.alquiler.create({ data: datosAlquiler(ingreso.alquiler) });
           await tx.ticket.create({ data: datosTicket(ticket, clave) });
+          // Con productos, este comprobante sale combinado con la venta (cola de impresión, decisión 37).
           await encolarComprobante(tx, ticket.id, false, ctx.ahora, randomUUID());
+          const ticketVenta =
+            venta === null ? null : await guardarVenta(tx, ctx, venta, turno, pagosVenta, { clave: null, imprimir: false });
           if (codigoVeto !== null && cliente?.veto != null) {
             const consumido = await tx.codigoAutorizacion.updateMany({
               where: { id: codigoVeto.id, usadoEn: null },
@@ -208,7 +240,7 @@ export async function registrarIngresoServicio(
               accion: "INGRESO_REGISTRADO",
               tipoEntidad: "ALQUILER",
               entidadId: ingreso.alquiler.id,
-              valorNuevo: { alquiler: ingreso.alquiler, ticketId: ticket.id, total: ticket.total },
+              valorNuevo: { alquiler: ingreso.alquiler, ticketId: ticket.id, total: ticket.total, ventaTicketId: ticketVenta?.id ?? null },
             },
             ctx.ahora,
           );
@@ -226,7 +258,7 @@ export async function registrarIngresoServicio(
               ctx.ahora,
             );
           }
-          return { alquiler: ingreso.alquiler, habitacion: ingreso.habitacion, ticket };
+          return { alquiler: ingreso.alquiler, habitacion: ingreso.habitacion, ticket, venta: ticketVenta };
         });
       } catch (error) {
         if (esViolacionUnica(error)) {
@@ -246,16 +278,17 @@ export async function registrarIngresoServicio(
 export async function cotizarHoraAdicionalServicio(
   ctx: ContextoServicio,
   alquilerId: string,
+  horas = 1,
 ): Promise<CotizacionHoraAdicionalRespuesta> {
   const alquiler = await leerAlquiler(ctx.prisma, alquilerId);
   const ahora = ctx.ahora.toISOString();
-  const efecto = calcularHoraAdicional(alquiler, ahora);
+  const efecto = calcularHoraAdicional(alquiler, ahora, horas);
   return {
     tipo: efecto.tipo,
     estadoTemporal: calcularEstadoTemporal(alquiler, ahora),
     salidaAnterior: efecto.salidaAnterior,
     salidaNueva: efecto.salidaNueva,
-    cotizacion: cotizarHoraAdicional(alquiler),
+    cotizacion: cotizarHoraAdicional(alquiler, horas),
   };
 }
 
@@ -293,7 +326,7 @@ export async function registrarHoraAdicionalServicio(
         const dominio = contextoDominio(ctx.ahora);
         const turno = await turnoAbiertoDe(tx, ctx.usuario.id);
         const alquiler = await leerAlquiler(tx, alquilerId);
-        const r = registrarHoraAdicional(alquiler, turno, dominio.ahora);
+        const r = registrarHoraAdicional(alquiler, turno, dominio.ahora, entrada.horas);
         const ticket = armarTicketCobro(
           {
             numero: await siguienteNumeroTicket(tx),
@@ -301,7 +334,7 @@ export async function registrarHoraAdicionalServicio(
             turno,
             alquilerId,
             habitacionReferenciaId: null,
-            cotizacion: conAjuste(r.cotizacion, entrada.ajuste, ctx.usuario),
+            cotizacion: conAjuste(r.cotizacion, entrada.ajuste, ctx.usuario, REGLA_AJUSTE_HORAS),
             pagos: await construirPagos(tx, entrada.pagos),
             creadoPorId: ctx.usuario.id,
           },

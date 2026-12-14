@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@apurimeno/ui/components/card";
 import { Aviso } from "../componentes/Aviso";
+import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { AvisoImpresora } from "../componentes/AvisoImpresora";
 import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
@@ -21,6 +22,7 @@ import type { Sesion } from "../lib/sesion";
 import { AbrirTurno, Caja } from "./Caja";
 import { HabitacionOcupada } from "./HabitacionOcupada";
 import { Ingreso } from "./Ingreso";
+import type { CarritoProductos } from "../componentes/ProductosIngreso";
 import { Tienda } from "./Tienda";
 import { Tablero } from "./Tablero";
 
@@ -60,6 +62,10 @@ export function Principal({ sesion, onSalir }: Props) {
   const [turno, setTurno] = useState<EstadoTurno>({ tipo: "consultando" });
   /** Sube con cada cobro: el aviso de la impresora se revisa poco después. */
   const [cobros, setCobros] = useState(0);
+  /** Productos del ingreso abierto: los agregan el panel de ingreso y la pestaña Tienda. */
+  const [carritoIngreso, setCarritoIngreso] = useState<CarritoProductos>(
+    new Map(),
+  );
 
   const cargarTablero = useCallback(async () => {
     try {
@@ -105,6 +111,7 @@ export function Principal({ sesion, onSalir }: Props) {
     (mensaje: string) => {
       setExito(mensaje);
       setSeleccionada(null);
+      setCarritoIngreso(new Map());
       setCobros((n) => n + 1);
       void cargarTablero();
     },
@@ -113,6 +120,11 @@ export function Principal({ sesion, onSalir }: Props) {
 
   const elegida =
     tablero?.habitaciones.find((h) => h.habitacion.id === seleccionada) ?? null;
+  /** Habitación libre con el panel de ingreso abierto: la Tienda agrega sus productos a ese ingreso. */
+  const ingresoAbierto =
+    elegida !== null && elegida.habitacion.estado === "LIBRE"
+      ? elegida.habitacion
+      : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/30">
@@ -201,22 +213,43 @@ export function Principal({ sesion, onSalir }: Props) {
                 .filter((h) => h.alquiler !== null)
                 .map((h) => h.habitacion) ?? []
             }
+            ingreso={
+              ingresoAbierto === null
+                ? null
+                : {
+                    numero: ingresoAbierto.numero,
+                    carrito: carritoIngreso,
+                    onCarrito: setCarritoIngreso,
+                    onVolver: () => setPestana("habitaciones"),
+                  }
+            }
           />
         )}
+        {/* Las habitaciones quedan montadas al cambiar de pestaña: un ingreso a medio llenar no se pierde. */}
         {turno.tipo === "abierto" &&
-          pestana === "habitaciones" &&
           (tablero === null ? (
-            <p className="text-sm text-muted-foreground">
+            <p
+              className={
+                pestana === "habitaciones"
+                  ? "text-sm text-muted-foreground"
+                  : "hidden"
+              }
+            >
               Cargando habitaciones…
             </p>
           ) : (
-            <div className="flex items-start gap-4">
+            <div
+              className={
+                pestana === "habitaciones" ? "flex items-start gap-4" : "hidden"
+              }
+            >
               <div className="min-w-0 flex-1">
                 <Tablero
                   tablero={tablero}
                   seleccionada={seleccionada}
                   onSeleccionar={(id) => {
                     setExito(null);
+                    if (id !== seleccionada) setCarritoIngreso(new Map());
                     setSeleccionada(id);
                   }}
                 />
@@ -230,7 +263,16 @@ export function Principal({ sesion, onSalir }: Props) {
                       sesion={sesion}
                       metodos={metodos}
                       onRegistrado={terminar}
-                      onCancelar={() => setSeleccionada(null)}
+                      onCancelar={() => {
+                        setSeleccionada(null);
+                        setCarritoIngreso(new Map());
+                      }}
+                      carrito={carritoIngreso}
+                      onCarrito={setCarritoIngreso}
+                      onElegirEnTienda={() => {
+                        setExito(null);
+                        setPestana("tienda");
+                      }}
                     />
                   ) : elegida.alquiler !== null ? (
                     <HabitacionOcupada
@@ -247,7 +289,10 @@ export function Principal({ sesion, onSalir }: Props) {
                     <Card>
                       <CardHeader>
                         <CardTitle>
-                          Habitación {elegida.habitacion.numero}
+                          <TituloHabitacion
+                            numero={elegida.habitacion.numero}
+                            antes="Habitación"
+                          />
                         </CardTitle>
                         <CardDescription>
                           {

@@ -2,16 +2,12 @@ import { useEffect, useState } from "react";
 import type { Cliente } from "@apurimeno/contracts";
 import { Button } from "@apurimeno/ui/components/button";
 import { Input } from "@apurimeno/ui/components/input";
-import { mensajeDe, servidor } from "../lib/servidor";
+import { servidor } from "../lib/servidor";
 import { Campo } from "./Campo";
 
-/**
- * Lo escrito en el selector que todavía no es un cliente elegido. El ingreso lo usa para no perder al cliente: un
- * cliente nuevo con datos se registra al cobrar, y una búsqueda sin elegir a nadie se avisa antes de cobrar.
- */
+/** Cliente escrito que no coincide con ninguno elegido: el ingreso lo registra al cobrar. */
 export interface BorradorCliente {
   nuevo: { documento: string | null; nombre: string | null } | null;
-  busqueda: string;
 }
 
 interface Props {
@@ -20,166 +16,144 @@ interface Props {
   onBorrador: (borrador: BorradorCliente) => void;
 }
 
+const MINIMO_BUSQUEDA = 2;
 const opcional = (v: string) => (v.trim() === "" ? null : v.trim());
-
-const nombreDe = (c: Cliente) =>
+const nombreDe = (c: { nombre: string | null; documento: string | null }) =>
   [c.nombre, c.documento].filter((v) => v !== null).join(" · ");
 
-/**
- * Cliente del ingreso (CU-04 paso 3, CU-09): opcional. Se busca por documento o nombre (RF-34) o se registra
- * uno nuevo. Identificarlo es lo que permite aplicar un precio especial (RN-14); sin cliente, precio de lista.
- */
-export function SelectorCliente({ cliente, onCambio, onBorrador }: Props) {
-  const [texto, setTexto] = useState("");
+/** Busca mientras se escribe; un texto corto no busca. */
+function useBusqueda(texto: string): Cliente[] {
   const [resultados, setResultados] = useState<Cliente[]>([]);
-  const [nuevo, setNuevo] = useState(false);
-  const [documento, setDocumento] = useState("");
-  const [nombre, setNombre] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     const q = texto.trim();
-    if (q.length < 2) return setResultados([]);
+    if (q.length < MINIMO_BUSQUEDA) return setResultados([]);
+    let vigente = true;
     const id = window.setTimeout(() => {
-      servidor
-        .buscarClientes(q)
-        .then(setResultados, (e: unknown) => setError(mensajeDe(e)));
+      servidor.buscarClientes(q).then(
+        (r) => vigente && setResultados(r),
+        () => vigente && setResultados([]),
+      );
     }, 250);
-    return () => window.clearTimeout(id);
+    return () => {
+      vigente = false;
+      window.clearTimeout(id);
+    };
   }, [texto]);
+  return resultados;
+}
+
+/**
+ * Cliente del ingreso (CU-04 paso 3, CU-09), opcional. DNI y nombre buscan mientras se escriben y la lista deja elegir
+ * a cualquiera; un DNI igual al de un cliente lo elige solo. Si no se elige a nadie, lo escrito se registra al cobrar,
+ * con los dos datos. Sin cliente se cobra el precio de lista (RN-14).
+ */
+export function SelectorCliente({ cliente, onCambio, onBorrador }: Props) {
+  const [documento, setDocumento] = useState("");
+  const [nombre, setNombre] = useState("");
+  const porDocumento = useBusqueda(cliente === null ? documento : "");
+  const porNombre = useBusqueda(cliente === null ? nombre : "");
+
+  const resultados = [
+    ...porDocumento,
+    ...porNombre.filter((c) => !porDocumento.some((d) => d.id === c.id)),
+  ];
+
+  // Un DNI completo igual al de un cliente registrado: ese cliente, sin tener que tocarlo.
+  const exacto = porDocumento.find(
+    (c) => c.documento !== null && c.documento === documento.trim(),
+  );
+  useEffect(() => {
+    if (cliente === null && exacto !== undefined) onCambio(exacto);
+    // onCambio es el setState del ingreso: estable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exacto?.id, cliente]);
 
   useEffect(() => {
     const datos = { documento: opcional(documento), nombre: opcional(nombre) };
     onBorrador({
-      nuevo:
-        nuevo && (datos.documento !== null || datos.nombre !== null)
-          ? datos
-          : null,
-      busqueda: nuevo ? "" : texto.trim(),
+      nuevo: datos.documento !== null || datos.nombre !== null ? datos : null,
     });
     // onBorrador es el setState del ingreso: estable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nuevo, documento, nombre, texto]);
+  }, [documento, nombre]);
 
-  const registrar = async () => {
-    setError(null);
-    try {
-      const creado = await servidor.crearCliente({
-        documento: opcional(documento),
-        nombre: opcional(nombre),
-      });
-      onCambio(creado);
-      setNuevo(false);
-      setDocumento("");
-      setNombre("");
-      setTexto("");
-    } catch (e) {
-      setError(mensajeDe(e));
-    }
+  const quitar = () => {
+    setDocumento("");
+    setNombre("");
+    onCambio(null);
   };
 
   if (cliente !== null) {
     const vetado = cliente.veto !== null;
     return (
       <div
-        className={`flex items-center justify-between rounded-md border p-2 text-sm ${vetado ? "border-red-600 bg-red-50 text-red-800" : "bg-background"}`}
+        className={`flex flex-col gap-2 rounded-md border p-2 text-sm ${vetado ? "border-red-600 bg-red-50 text-red-800" : "bg-background"}`}
       >
-        <span>
-          Cliente: <span className="font-medium">{nombreDe(cliente)}</span>
-          {vetado && (
-            <span className="block font-medium">
-              VETADO: {cliente.veto!.motivo}
-            </span>
-          )}
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onCambio(null)}
-        >
-          Quitar
-        </Button>
+        <div className="flex items-end gap-2">
+          <Campo etiqueta="DNI">
+            <Input readOnly className="w-28" value={cliente.documento ?? ""} />
+          </Campo>
+          <div className="flex-1">
+            <Campo etiqueta="Nombre">
+              <Input readOnly value={cliente.nombre ?? ""} />
+            </Campo>
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={quitar}>
+            Quitar
+          </Button>
+        </div>
+        {vetado && (
+          <span className="font-medium">VETADO: {cliente.veto!.motivo}</span>
+        )}
       </div>
     );
   }
 
+  const nuevo = nombreDe({
+    documento: opcional(documento),
+    nombre: opcional(nombre),
+  });
   return (
     <div className="flex flex-col gap-2">
-      {error !== null && <p className="text-sm text-destructive">{error}</p>}
-      {!nuevo ? (
-        <>
-          <Campo
-            etiqueta="Cliente (opcional)"
-            ayuda="Documento o nombre. Sin cliente se cobra el precio de lista."
-          >
-            <Input
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder="Buscar…"
-            />
-          </Campo>
-          {resultados.length > 0 && (
-            <ul className="flex flex-col divide-y rounded-md border bg-background text-sm">
-              {resultados.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className={`w-full px-3 py-2 text-left hover:bg-muted ${c.veto !== null ? "font-medium text-red-700" : ""}`}
-                    onClick={() => {
-                      onCambio(c);
-                      setTexto("");
-                    }}
-                  >
-                    {nombreDe(c)}
-                    {c.veto !== null && " · VETADO"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Button
-            type="button"
-            variant="link"
-            className="self-start px-0"
-            onClick={() => setNuevo(true)}
-          >
-            Registrar cliente nuevo…
-          </Button>
-        </>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-md border border-dashed p-3">
-          <Campo etiqueta="Documento">
-            <Input
-              value={documento}
-              onChange={(e) => setDocumento(e.target.value)}
-            />
-          </Campo>
-          <Campo
-            etiqueta="Nombre"
-            ayuda="Al menos uno de los dos. Si no toca Registrar, se registra al cobrar. Nunca se imprime en el comprobante (RN-38)."
-          >
+      <div className="flex gap-2">
+        <Campo etiqueta="DNI">
+          <Input
+            className="w-28"
+            value={documento}
+            onChange={(e) => setDocumento(e.target.value)}
+          />
+        </Campo>
+        <div className="flex-1">
+          <Campo etiqueta="Nombre">
             <Input value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </Campo>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={documento.trim() === "" && nombre.trim() === ""}
-              onClick={() => void registrar()}
-            >
-              Registrar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setNuevo(false)}
-            >
-              Cancelar
-            </Button>
-          </div>
         </div>
+      </div>
+      {resultados.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-md border bg-background text-sm">
+          {resultados.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                className={`w-full px-3 py-2 text-left hover:bg-muted ${c.veto !== null ? "font-medium text-red-700" : ""}`}
+                onClick={() => onCambio(c)}
+              >
+                {nombreDe(c)}
+                {c.veto !== null && " · VETADO"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {porNombre.length > 0 && (
+        <p className="rounded-md border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900">
+          Hay clientes con ese nombre
+        </p>
+      )}
+      {resultados.length === 0 && nuevo !== "" && (
+        <p className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sm text-sky-900">
+          Cliente nuevo: <span className="font-medium">{nuevo}</span>
+        </p>
       )}
     </div>
   );

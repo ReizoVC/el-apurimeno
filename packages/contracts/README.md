@@ -460,6 +460,57 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Permiso y auditoría:** `client_pricing.manage`, como vetar; motivo obligatorio, y `CLIENTE_ELIMINADO` guarda el
       cliente y sus precios especiales como valor previo.
     - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
+37. **Ingreso con productos** (`RegistrarIngresoEntrada.productos`, `RegistrarIngresoRespuesta.venta`). Pedido de Reizo
+    el 12/12/2026: al alquilar una habitación, vender también productos, con un solo total, un solo cobro y un solo
+    comprobante.
+    - **Dos tickets en una transacción:** el del ingreso (`INGRESO_ALQUILER`) y una venta a huésped (`VENTA_TIENDA`,
+      precio de huésped, `habitacionReferenciaId` de la habitación). Los reportes y el espejo separan habitaciones y
+      tienda por el origen del ticket: con un solo ticket, los productos contarían como habitación.
+    - **El pago se reparte** (`repartirPagos` del dominio): cubre primero la habitación y después los productos. Un
+      pago partido en efectivo deja todo el vuelto en la última parte; la suma de montos, recibido y vuelto no cambia.
+    - **El ajuste puntual** solo cambia la habitación, como en un ingreso sin productos.
+    - **Enlace sin columna nueva:** la venta del ingreso es la venta a huésped de esa habitación, del mismo turno y
+      usuario, creada en el mismo instante que el ticket del ingreso (RES-02 impide que una venta referencie el
+      alquiler). Con eso se reproduce la respuesta de un reintento y se compone el comprobante.
+    - **Comprobante:** el original sale combinado (los dos números, todas las líneas, un total y los pagos juntados
+      por método). Las reimpresiones y las anulaciones son de cada ticket por separado.
+    - **Compatibilidad:** `venta` vale null si no llega, pero un POS anterior, estricto, rechaza la respuesta con el
+      campo nuevo: el POS y el servidor se actualizan juntos.
+
+38. **Stock al crear y editar un producto** (`ProductoEntrada.stockContado` y `stockVisto`). Pedido de la
+    propietaria el 13/12/2026: Entrada, Salida y Contar la confundían. Crear y editar producto llevan un campo Stock
+    con lo que se contó, y se guarda como `CONTEO` en el kardex, con su auditoría (`STOCK_CONTADO`), en la misma
+    transacción. Reemplaza en parte la decisión 29: el stock ya no cambia solo con movimientos aparte, aunque sigue
+    sin escribirse directo (siempre queda su línea de kardex). Al editar, si el stock cambió desde que se abrió el
+    producto, se rechaza. Entrada y Salida siguen; el botón Contar sale del Dashboard, la ruta `/conteo` queda.
+
+39. **Precio libre en las horas adicionales** (cambia RN-18 solo para las horas). Pedido de la propietaria el
+    13/12/2026: el cajero cobra las horas extra al precio que acuerde, más o menos que el de lista.
+    - **Al ingresar:** el total ajustado puede bajar hasta el precio de la habitación (lista o especial), nunca
+      menos; lo que se ajusta son las horas.
+    - **Habitación ocupada:** se cobran una o más horas de una vez (`horas`, de 1 a 24; sin ella, 1) y el precio es
+      libre desde S/ 0. La hora adicional guarda la salida anterior y la nueva, así que anularla devuelve todas.
+    - **Motivo opcional** en estos ajustes (`AjustePuntual.motivo` admite `null`); en tienda sigue obligatorio y sin
+      bajar del total (decisión 9).
+    - **Permiso:** el mismo `rentals.manual_adjustment`. La línea AJUSTE_PUNTUAL puede ser negativa; queda en la
+      auditoría con el precio calculado y el cobrado.
+    - **Compatibilidad:** `horas` es opcional y el motivo nulo solo aparece en tickets nuevos; los POS anteriores
+      siguen cobrando una hora al alza.
+
+40. **Clientes frecuentes y ganancia de la tienda** (`GET /reportes/clientes-y-tienda`, `ReporteClientesYTienda`).
+    Pedido de la propietaria el 13/12/2026, para que el Dashboard sea más fácil de leer.
+    - **Clientes:** los alquileres no anulados que ingresaron en el periodo con un cliente registrado, contados por
+      cliente, con lo que dejaron (tickets vigentes de esos alquileres). Los ingresos sin cliente no cuentan. Solo los
+      10 primeros. Ve los nombres quien tiene `client_pricing.manage` (el mismo permiso que el historial de
+      alquileres); a los demás les llega `null`.
+    - **Ganancia de la tienda:** venta menos costo en las líneas de producto de los tickets vigentes. Se usa el costo
+      **actual** del producto, porque el ticket no guarda el costo del momento: si el costo cambió, la ganancia de
+      fechas pasadas cambia con él. Los productos sin costo no entran en la ganancia (`ventaConCosto` dice cuánto
+      de la venta la cubre). Ve la ganancia quien ve los costos (`inventory.manage`, decisión 31); a los demás les
+      llega `null`.
+    - **Permiso de la ruta:** `reports.view`, como los otros reportes. No hay gastos del negocio en el sistema, así
+      que no hay ganancia de las habitaciones: el Dashboard muestra lo vendido.
+    - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
 
 ## Decisiones pendientes que afectan el contrato
 

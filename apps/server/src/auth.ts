@@ -12,6 +12,7 @@ import { auditar } from "./auditoria.js";
 import type { PrismaClient } from "./db.js";
 import { ErrorApi, validar } from "./errores.js";
 import { INCLUIR_USUARIO, aRangos, aUsuario } from "./mapeo.js";
+import { idsConNombre } from "./nombres-usuario.js";
 
 export interface UsuarioAutenticado {
   id: Id;
@@ -106,7 +107,10 @@ export function registrarAutenticacion(app: FastifyInstance, prisma: PrismaClien
 
   app.post(RUTAS.login, { config: { publica: true } }, async (request) => {
     const { nombreUsuario, contrasena } = validar(LoginEntradaSchema, request.body);
-    const fila = await prisma.usuario.findUnique({ where: { nombreUsuario }, include: INCLUIR_USUARIO });
+    // Sin distinguir mayúsculas (decisión 41): con una sola cuenta que coincida. Si hubiera dos, ninguna entra.
+    const ids = await idsConNombre(prisma, nombreUsuario);
+    const fila =
+      ids.length === 1 ? await prisma.usuario.findUnique({ where: { id: ids[0] }, include: INCLUIR_USUARIO }) : null;
     const coincide = await bcrypt.compare(contrasena, fila?.contrasenaHash ?? HASH_DE_RELLENO);
 
     if (fila === null || !coincide || !fila.activo) {

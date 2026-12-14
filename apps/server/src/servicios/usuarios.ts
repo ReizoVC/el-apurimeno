@@ -5,12 +5,18 @@ import { auditar } from "../auditoria.js";
 import type { Transaccion } from "../db.js";
 import { ErrorApi, esViolacionUnica } from "../errores.js";
 import { INCLUIR_USUARIO, aRango, aRangos, aUsuario } from "../mapeo.js";
+import { idsConNombre } from "../nombres-usuario.js";
 import { contextoDominio, noEncontrado, type ContextoServicio } from "./contexto.js";
 
 // Gestión de cuentas (CU-23; RN-40, RF-45). La contraseña solo entra como texto para calcular su hash:
 // nunca se guarda en claro, nunca vuelve en una respuesta y nunca aparece en la auditoría.
 
 const nombreRepetido = () => new ErrorApi("VALIDACION", "nombreUsuario: ya existe un usuario con ese nombre.");
+
+/** Ninguna otra cuenta con el mismo nombre, sin importar mayúsculas (decisión 41). */
+async function exigirNombreLibre(tx: Transaccion, nombre: string, propio?: string): Promise<void> {
+  if ((await idsConNombre(tx, nombre)).some((id) => id !== propio)) throw nombreRepetido();
+}
 
 export async function listarUsuarios(ctx: ContextoServicio): Promise<Usuario[]> {
   const filas = await ctx.prisma.usuario.findMany({ include: INCLUIR_USUARIO, orderBy: { nombreUsuario: "asc" } });
@@ -37,6 +43,7 @@ export async function crearUsuarioServicio(ctx: ContextoServicio, entrada: Crear
   const id = contextoDominio(ctx.ahora).generarId();
   try {
     return await ctx.prisma.$transaction(async (tx) => {
+      await exigirNombreLibre(tx, entrada.nombreUsuario);
       await exigirRangos(tx, entrada.rangoIds);
       const fila = await tx.usuario.create({
         data: {
@@ -72,6 +79,7 @@ export async function editarUsuarioServicio(ctx: ContextoServicio, id: string, e
     return await ctx.prisma.$transaction(async (tx) => {
       const fila = await tx.usuario.findUnique({ where: { id }, include: INCLUIR_USUARIO });
       if (fila === null) throw noEncontrado("El usuario");
+      await exigirNombreLibre(tx, entrada.nombreUsuario, id);
       const rangos = await exigirRangos(tx, entrada.rangoIds);
       const previo = aUsuario(fila);
       // Nadie se desactiva ni se quita users.manage a sí mismo (decisión 19 de contracts).

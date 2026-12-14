@@ -1,9 +1,12 @@
 import type {
   Alquiler,
+  Cliente,
   Habitacion,
   HoraAdicional,
   OrigenTicket,
+  Producto,
   ReporteArqueos,
+  ReporteClientesYTienda,
   ReporteOcupacion,
   ReporteVentas,
   Ticket,
@@ -122,4 +125,63 @@ export function resumirOcupacion(
         ...(porHabitacion.get(h.id) ?? { alquileres: 0, horasVendidas: 0, ingresos: 0 }),
       })),
   };
+}
+
+/** Cuántos clientes frecuentes devuelve el reporte (decisión 40). */
+export const LIMITE_CLIENTES_FRECUENTES = 10;
+
+/**
+ * Clientes frecuentes del periodo (decisión 40): alquileres no anulados con cliente, contados por cliente, con lo
+ * que dejaron sus tickets vigentes. Orden: más alquileres, después más ingresos, después id. `tickets` son los de esos
+ * alquileres.
+ */
+export function resumirClientesFrecuentes(
+  clientes: readonly Cliente[],
+  alquileres: readonly Alquiler[],
+  tickets: readonly Ticket[],
+  limite = LIMITE_CLIENTES_FRECUENTES,
+): NonNullable<ReporteClientesYTienda["clientes"]> {
+  const porId = new Map(clientes.map((c) => [c.id, c]));
+  const ingresosPorAlquiler = sumarPor(
+    tickets.filter((t) => esTicketVigente(t) && t.alquilerId !== null).map((t): [string, number] => [t.alquilerId ?? "", t.total]),
+  );
+  const porCliente = new Map<string, { alquileres: number; ingresos: number }>();
+  for (const a of alquileres) {
+    if (a.estado === "ANULADO" || a.clienteId === null || !porId.has(a.clienteId)) continue;
+    const acumulado = porCliente.get(a.clienteId) ?? { alquileres: 0, ingresos: 0 };
+    acumulado.alquileres += 1;
+    acumulado.ingresos += ingresosPorAlquiler.get(a.id) ?? 0;
+    porCliente.set(a.clienteId, acumulado);
+  }
+  return [...porCliente]
+    .sort(([ia, a], [ib, b]) => b.alquileres - a.alquileres || b.ingresos - a.ingresos || ia.localeCompare(ib))
+    .slice(0, limite)
+    .map(([clienteId, datos]) => {
+      const cliente = porId.get(clienteId);
+      return { clienteId, documento: cliente?.documento ?? null, nombre: cliente?.nombre ?? null, ...datos };
+    });
+}
+
+/**
+ * Ganancia de la tienda (decisión 40): venta menos costo en las líneas de producto de los tickets vigentes, con el
+ * costo actual de cada producto. Las cantidades van en milésimas (decisión 31): el costo de una línea se redondea al
+ * céntimo. Los productos sin costo suman a `venta` pero no a `ventaConCosto` ni a la ganancia.
+ */
+export function resumirGananciaTienda(
+  tickets: readonly Ticket[],
+  productos: readonly Producto[],
+): NonNullable<ReporteClientesYTienda["tienda"]> {
+  const costoPorId = new Map(productos.map((p) => [p.id, p.costo]));
+  let venta = 0;
+  let ventaConCosto = 0;
+  let costo = 0;
+  for (const linea of tickets.filter(esTicketVigente).flatMap((t) => t.lineas)) {
+    if (linea.tipo !== "PRODUCTO" || linea.productoId === null) continue;
+    venta += linea.importe;
+    const unitario = costoPorId.get(linea.productoId) ?? null;
+    if (unitario === null) continue;
+    ventaConCosto += linea.importe;
+    costo += Math.round((unitario * linea.cantidad) / 1000);
+  }
+  return { venta, ventaConCosto, costo, ganancia: ventaConCosto - costo };
 }

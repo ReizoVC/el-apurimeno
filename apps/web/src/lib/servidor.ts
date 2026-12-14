@@ -24,6 +24,7 @@ import {
   ReporteArqueosSchema,
   ReporteOcupacionSchema,
   ReporteVentasSchema,
+  ReporteClientesYTiendaSchema,
   ReposicionRespuestaSchema,
   RespaldoRespuestaSchema,
   RespuestaErrorSchema,
@@ -196,6 +197,12 @@ export const servidor = {
   // Reportes (§25)
   reporteVentas: (p: PeriodoConsulta) =>
     llamar("GET", `${RUTAS.reporteVentas}${query(p)}`, ReporteVentasSchema),
+  reporteClientesYTienda: (p: PeriodoConsulta) =>
+    llamar(
+      "GET",
+      `${RUTAS.reporteClientesYTienda}${query(p)}`,
+      ReporteClientesYTiendaSchema,
+    ),
   reporteArqueos: (p: PeriodoConsulta) =>
     llamar("GET", `${RUTAS.reporteArqueos}${query(p)}`, ReporteArqueosSchema),
   reporteOcupacion: (p: PeriodoConsulta) =>

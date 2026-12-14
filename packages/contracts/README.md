@@ -482,6 +482,22 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Compatibilidad:** `horas` es opcional y el motivo nulo solo aparece en tickets nuevos; los POS anteriores
       siguen cobrando una hora al alza.
 
+40. **Clientes frecuentes y ganancia de la tienda** (`GET /reportes/clientes-y-tienda`, `ReporteClientesYTienda`).
+    Pedido de la propietaria el 13/12/2026, para que el Dashboard sea más fácil de leer. El número 37 lo usa el ingreso
+    con productos (PR #50, sin integrar).
+    - **Clientes:** los alquileres no anulados que ingresaron en el periodo con un cliente registrado, contados por
+      cliente, con lo que dejaron (tickets vigentes de esos alquileres). Los ingresos sin cliente no cuentan. Solo los
+      10 primeros. Ve los nombres quien tiene `client_pricing.manage` (el mismo permiso que el historial de
+      alquileres); a los demás les llega `null`.
+    - **Ganancia de la tienda:** venta menos costo en las líneas de producto de los tickets vigentes. Se usa el costo
+      **actual** del producto, porque el ticket no guarda el costo del momento: si el costo cambió, la ganancia de
+      fechas pasadas cambia con él. Los productos sin costo no entran en la ganancia (`ventaConCosto` dice cuánto
+      de la venta la cubre). Ve la ganancia quien ve los costos (`inventory.manage`, decisión 31); a los demás les
+      llega `null`.
+    - **Permiso de la ruta:** `reports.view`, como los otros reportes. No hay gastos del negocio en el sistema, así
+      que no hay ganancia de las habitaciones: el Dashboard muestra lo vendido.
+    - **Compatibilidad:** cambio aditivo; las apps anteriores no usan la ruta.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

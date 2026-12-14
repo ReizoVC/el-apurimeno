@@ -35,6 +35,7 @@ import {
   ReporteArqueosSchema,
   ReporteOcupacionSchema,
   ReporteVentasSchema,
+  ReporteClientesYTiendaSchema,
   ReposicionEntradaSchema,
   ReposicionRespuestaSchema,
   SalidaRespuestaSchema,
@@ -68,7 +69,7 @@ import { generarCodigoServicio, type SecretoCodigos } from "./servicios/codigos.
 import { claveIdempotencia } from "./servicios/cobros.js";
 import { reimprimirTicketServicio } from "./servicios/comprobantes.js";
 import { creadorContexto } from "./servicios/contexto.js";
-import { reporteArqueosServicio, reporteOcupacionServicio, reporteVentasServicio } from "./servicios/reportes.js";
+import { reporteArqueosServicio, reporteClientesYTiendaServicio, reporteOcupacionServicio, reporteVentasServicio } from "./servicios/reportes.js";
 import {
   conteoDeStock,
   crearCategoria,
@@ -327,5 +328,9 @@ export function registrarRutas(
 
   app.get(RUTAS.reporteOcupacion, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
     ReporteOcupacionSchema.parse(await reporteOcupacionServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.reporteClientesYTienda, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
+    ReporteClientesYTiendaSchema.parse(await reporteClientesYTiendaServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
   );
 }

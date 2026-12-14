@@ -74,6 +74,7 @@ export const RUTAS = {
   reporteVentas: "/reportes/ventas",
   reporteArqueos: "/reportes/arqueos",
   reporteOcupacion: "/reportes/ocupacion",
+  reporteClientesYTienda: "/reportes/clientes-y-tienda",
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
   marcarHabitacionLista: "/habitaciones/:id/lista",
@@ -627,6 +628,42 @@ export const ReporteOcupacionSchema = z
   })
   .strict();
 export type ReporteOcupacion = z.infer<typeof ReporteOcupacionSchema>;
+
+/**
+ * Clientes frecuentes y ganancia de la tienda del periodo (decisión 40). `clientes`: los que tienen alquileres no
+ * anulados que ingresaron en el periodo, de más a menos alquileres (los 10 primeros); null si el usuario no gestiona
+ * clientes. `tienda`: líneas de producto de los tickets vigentes; la ganancia usa el costo actual de cada producto y
+ * solo cubre los que tienen costo (`ventaConCosto`); null si el usuario no gestiona productos.
+ */
+export const ReporteClientesYTiendaSchema = z
+  .object({
+    clientes: z
+      .array(
+        z
+          .object({
+            clienteId: IdSchema,
+            documento: z.string().nullable(),
+            nombre: z.string().nullable(),
+            alquileres: z.number().int().positive(),
+            /** Tickets vigentes de esos alquileres: ingreso, horas adicionales y productos cobrados con el ingreso. */
+            ingresos: CentimosSchema,
+          })
+          .strict(),
+      )
+      .nullable(),
+    tienda: z
+      .object({
+        venta: CentimosSchema,
+        ventaConCosto: CentimosSchema,
+        costo: CentimosSchema,
+        /** Puede ser negativa si se vendió por debajo del costo. */
+        ganancia: z.number().int(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ReporteClientesYTienda = z.infer<typeof ReporteClientesYTiendaSchema>;
 
 // --- Habitaciones y limpieza (CU-13 a CU-17) ---
 

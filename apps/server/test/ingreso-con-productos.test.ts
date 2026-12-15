@@ -74,7 +74,7 @@ describe("Ingreso con productos (decisión 37)", () => {
 
   it("el ajuste solo cambia la habitación", async () => {
     const admin = await e.login("admin");
-    await e.llamar("POST", RUTAS.abrirTurno, admin, { efectivoInicial: 0 });
+    await e.dejarTurnoAbierto("admin");
     const r = await e.llamar(
       "POST",
       RUTAS.registrarIngreso,

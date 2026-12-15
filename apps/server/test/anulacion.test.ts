@@ -17,7 +17,7 @@ beforeEach(async () => {
   cajero = await e.login("cajero");
   admin = await e.login("admin");
   await e.llamar("POST", RUTAS.abrirTurno, cajero, { efectivoInicial: 10000 });
-  await e.llamar("POST", RUTAS.abrirTurno, admin, { efectivoInicial: 0 });
+  await e.dejarTurnoAbierto("admin");
 });
 afterEach(() => e.cerrar());
 

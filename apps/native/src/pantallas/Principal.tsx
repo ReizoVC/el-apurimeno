@@ -29,6 +29,8 @@ import { Tablero } from "./Tablero";
 /** Cada cuánto se vuelve a pedir el tablero: las salidas y la limpieza cambian estados desde otros equipos. */
 const INTERVALO_TABLERO_MS = 15_000;
 
+const AVISO_CAJA_ABIERTA = "Cierre la caja antes de salir.";
+
 interface Props {
   sesion: Sesion;
   onSalir: () => void;
@@ -118,6 +120,27 @@ export function Principal({ sesion, onSalir }: Props) {
     [cargarTablero],
   );
 
+  /**
+   * Con la caja abierta no se puede cerrar sesión: se lleva al cajero a cerrarla. Se consulta al servidor en el
+   * momento, porque un Administrador pudo cerrarla desde el Dashboard. Si no responde, vale lo último que se supo.
+   */
+  const salir = async () => {
+    let abierta = turno.tipo === "abierto";
+    try {
+      abierta = (await servidor.turnoActual()).turno !== null;
+    } catch {
+      // Sin respuesta: se decide con el último estado conocido.
+    }
+    if (!abierta) {
+      onSalir();
+      return;
+    }
+    setExito(null);
+    setPestana("caja");
+    setAviso(AVISO_CAJA_ABIERTA);
+    if (turno.tipo !== "abierto") void cargarTablero();
+  };
+
   const elegida =
     tablero?.habitaciones.find((h) => h.habitacion.id === seleccionada) ?? null;
   /** Habitación libre con el panel de ingreso abierto: la Tienda agrega sus productos a ese ingreso. */
@@ -164,7 +187,7 @@ export function Principal({ sesion, onSalir }: Props) {
               {sesion.usuario.nombreUsuario}
             </span>
           </span>
-          <Button variant="ghost" size="sm" onClick={onSalir}>
+          <Button variant="ghost" size="sm" onClick={() => void salir()}>
             Cerrar sesión
           </Button>
         </div>
@@ -198,6 +221,9 @@ export function Principal({ sesion, onSalir }: Props) {
           <Caja
             key={turno.turno.id}
             turno={turno.turno}
+            onCierre={() =>
+              setAviso((a) => (a === AVISO_CAJA_ABIERTA ? null : a))
+            }
             onCerrado={() => {
               setTurno({ tipo: "sin-turno", aviso: null });
               setPestana("habitaciones");

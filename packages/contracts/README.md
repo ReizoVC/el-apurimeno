@@ -519,6 +519,15 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     de otra (`VALIDACION`). Si en una base anterior ya hubiera dos así, ninguna de las dos entra hasta renombrar una.
     La contraseña sí distingue mayúsculas. **Compatibilidad:** sin cambios de esquema; las apps no cambian.
 
+42. **Una sola caja abierta a la vez** (`POST /turnos`; precisa RF-32). Decisión de Reizo el 15/12/2026: el local tiene
+    un solo cajón de dinero, y con dos turnos abiertos no se sabe de quién es una diferencia. Mientras alguien tenga su
+    turno abierto, nadie más puede abrir el suyo (`INVALID_STATE_TRANSITION`, con el nombre de quien lo tiene). Se
+    libera cuando esa persona cierra, o cuando un Administrador fuerza el cierre (CU-20). Los turnos que ya estuvieran
+    abiertos a la vez siguen funcionando hasta cerrarse. En capacitación vale igual. **Consecuencia:** cobrar y anular
+    exigen turno propio, así que un Administrador no puede hacerlo en el POS con su cuenta mientras la caja sea de otra
+    persona; la anulación se hace desde la sesión de quien tiene la caja, con un código de autorización (RF-65).
+    El POS tampoco deja cerrar sesión con el turno abierto. **Compatibilidad:** sin cambios de esquema; las apps muestran el mensaje del servidor.
+
 ## Decisiones pendientes que afectan el contrato
 
 | ID | Tema | Estado en el contrato |

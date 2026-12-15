@@ -83,7 +83,9 @@ export function AbrirTurno({
 
 interface Props {
   turno: Turno;
-  /** El turno quedó cerrado: se vuelve a la apertura. */
+  /** El turno se acaba de cerrar y se muestra el resultado. */
+  onCierre: () => void;
+  /** El cajero ya vio el resultado: se vuelve a la apertura. */
   onCerrado: () => void;
 }
 
@@ -92,7 +94,7 @@ interface Props {
  * RN-34): el cajero ingresa lo contado sin ver el esperado; el esperado y la diferencia se muestran recién
  * con el turno ya cerrado.
  */
-export function Caja({ turno, onCerrado }: Props) {
+export function Caja({ turno, onCierre, onCerrado }: Props) {
   const [movimientos, setMovimientos] = useState<MovimientoCaja[]>([]);
   const [cerrado, setCerrado] = useState<Turno | null>(null);
 
@@ -133,7 +135,12 @@ export function Caja({ turno, onCerrado }: Props) {
           )}
         </CardContent>
       </Card>
-      <CerrarTurno onCerrado={setCerrado} />
+      <CerrarTurno
+        onCerrado={(t) => {
+          setCerrado(t);
+          onCierre();
+        }}
+      />
     </div>
   );
 }

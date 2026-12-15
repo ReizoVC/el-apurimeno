@@ -59,6 +59,10 @@ Mismo patrón que `apps/cleaning`:
   recién con el turno cerrado.
 - **Movimientos de caja:** se listan los registrados en la sesión; el servidor no tiene todavía una ruta
   para listar los del turno.
+- **Salir con la caja abierta:** "Cerrar sesión" consulta el turno al servidor; si está abierto, no sale, lleva a
+  Caja y avisa "Cierre la caja antes de salir." (pedido de Reizo, 15/12/2026). Si el cajero no puede cerrarla, un
+  Administrador fuerza el cierre desde el Dashboard. No cubre la sesión que vence sola a las 12 h ni cerrar la
+  ventana: el turno sigue abierto y se retoma al volver a entrar.
 - **Turno cerrado por un Administrador (CU-20):** el POS lo nota en la siguiente recarga (15 s) y vuelve a
   pedir la apertura.
 - **Ventana:** 1280×800, mínimo 1024×700.

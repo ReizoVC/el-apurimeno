@@ -87,7 +87,7 @@ describe("Clientes frecuentes y ganancia de la tienda (decisión 40)", () => {
     expect(v1.statusCode, v1.body).toBe(201);
     expect((await vender(sinCosto, 700, "clave-cyt-v2")).statusCode).toBe(201);
     const anulada = await vender(conCosto, 700, "clave-cyt-v3");
-    await e.llamar("POST", RUTAS.abrirTurno, admin, { efectivoInicial: 0 });
+    await e.dejarTurnoAbierto("admin");
     await e.llamar("POST", ruta(RUTAS.anularTicket, anulada.json<{ id: string }>().id), admin, { motivo: "error", codigoAutorizacion: null }, "clave-cyt-v4");
 
     const { tienda } = await reporte(admin);

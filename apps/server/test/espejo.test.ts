@@ -142,7 +142,7 @@ describe("Sincronización con el espejo en la nube (ADR-06, RF-60)", () => {
 
     // Sin internet, el local sigue cobrando (RNF-SYNC-02).
     const cajero = await e.login("cajero");
-    await e.llamar("POST", RUTAS.abrirTurno, cajero, { efectivoInicial: 0 });
+    await e.dejarTurnoAbierto("cajero");
     const cobro = await e.llamar(
       "POST",
       RUTAS.registrarIngreso,

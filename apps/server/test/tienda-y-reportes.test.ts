@@ -139,7 +139,7 @@ describe("Reportes (§25)", () => {
     );
     await e.llamar("POST", ruta(RUTAS.registrarHoraAdicional, alquiler.id), cajero, { ajuste: null, pagos: [yape(800)] }, "clave-r-2");
     const anulada = await e.llamar("POST", RUTAS.registrarVenta, cajero, venta(productoId, false, null, [efectivo(700)]), "clave-r-3");
-    await e.llamar("POST", RUTAS.abrirTurno, admin, { efectivoInicial: 0 });
+    await e.dejarTurnoAbierto("admin");
     await e.llamar("POST", ruta(RUTAS.anularTicket, anulada.json<{ id: string }>().id), admin, { motivo: "error", codigoAutorizacion: null }, "clave-r-4");
 
     const r = await e.llamar("GET", `${RUTAS.reporteVentas}${periodo}`, admin);

@@ -25,7 +25,7 @@ const cuerpoIngreso = (habitacionId = "hab-205") => ({
 describe("RN-27 / T-15 · un solo alquiler abierto por habitación", () => {
   it("dos ingresos simultáneos a la misma habitación: exactamente uno tiene éxito", async () => {
     const admin = await e.login("admin");
-    await e.llamar("POST", RUTAS.abrirTurno, admin, { efectivoInicial: 0 });
+    await e.dejarTurnoAbierto("admin");
 
     const [a, b] = await Promise.all([
       e.llamar("POST", RUTAS.registrarIngreso, cajero, cuerpoIngreso(), "clave-cajero-t15"),

@@ -33,6 +33,11 @@ export interface Entorno {
   /** Reloj del servidor, controlado por la prueba. */
   reloj: { ahora: Date; avanzarMinutos(minutos: number): void };
   crearUsuario(nombreUsuario: string, rangoIds: string[], activo?: boolean): Promise<void>;
+  /**
+   * Deja abierto el turno de un usuario escribiéndolo en la base, aunque otro tenga el suyo: la ruta ya no lo permite
+   * (decisión 42), pero los turnos que quedaron abiertos a la vez siguen funcionando.
+   */
+  dejarTurnoAbierto(nombreUsuario: string, efectivoInicial?: number): Promise<void>;
   crearRango(id: string, permisos: z.infer<typeof RangoSchema>["permisos"]): Promise<void>;
   login(nombreUsuario: string): Promise<string>;
   llamar(metodo: "GET" | "POST" | "PUT" | "DELETE", url: string, token: string | null, cuerpo?: unknown, clave?: string): Promise<LightMyRequestResponse>;
@@ -82,6 +87,12 @@ export async function prepararEntorno(
           contrasenaHash: await hashContrasena(CONTRASENA, 4),
           rangos: { create: rangoIds.map((rangoId) => ({ rangoId })) },
         },
+      });
+    },
+    async dejarTurnoAbierto(nombreUsuario, efectivoInicial = 0) {
+      const { id: usuarioId } = await prisma.usuario.findUniqueOrThrow({ where: { nombreUsuario } });
+      await prisma.turno.create({
+        data: { id: `turno-${nombreUsuario}`, usuarioId, estado: "ABIERTO", abiertoEn: reloj.ahora, efectivoInicial, cierreForzado: false },
       });
     },
     async crearRango(id, permisos) {

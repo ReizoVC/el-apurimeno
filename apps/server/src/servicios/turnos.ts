@@ -37,7 +37,10 @@ export async function turnoActualServicio(ctx: ContextoServicio): Promise<Turno 
   return fila === null ? null : aTurno(fila);
 }
 
-/** Abre el turno del cajero (CU-02, RF-32). Un solo turno abierto por usuario: índice único parcial. */
+/**
+ * Abre el turno del cajero (CU-02, RF-32). Un solo turno abierto por usuario: índice único parcial. Tampoco se abre si
+ * otra persona tiene el suyo abierto: el local tiene un solo cajón de dinero (decisión 42 de contracts).
+ */
 export async function abrirTurno(ctx: ContextoServicio, entrada: AbrirTurnoEntrada): Promise<Turno> {
   const turno = TurnoSchema.parse({
     id: randomUUID(),
@@ -55,6 +58,16 @@ export async function abrirTurno(ctx: ContextoServicio, entrada: AbrirTurnoEntra
   });
   try {
     await ctx.prisma.$transaction(async (tx) => {
+      const ajeno = await tx.turno.findFirst({
+        where: { estado: "ABIERTO", usuarioId: { not: ctx.usuario.id } },
+        include: { usuario: { select: { nombreUsuario: true } } },
+      });
+      if (ajeno !== null) {
+        throw new ErrorNegocio(
+          "INVALID_STATE_TRANSITION",
+          `La caja de ${ajeno.usuario.nombreUsuario} sigue abierta. Tiene que cerrarla esa persona, o un administrador desde el Dashboard.`,
+        );
+      }
       await tx.turno.create({ data: datosTurno(turno) });
       await auditar(
         tx,

@@ -115,6 +115,8 @@ Compila el Dashboard y Limpieza con los servicios funcionando y solo después re
 - **Otra carpeta de compilación:** `CARPETA_COMPILACION` elige la carpeta del build en el `next.config.ts` de cada
   app; por defecto sigue siendo `.next`. El script compila en `.next-nuevo` y al final cambia los nombres, con los
   servicios detenidos solo durante ese cambio.
+- **Tipos viejos:** antes de compilar cada app borra `.next/types`, que `tsconfig.json` incluye. Si quedaran los de
+  una página movida o quitada, la compilación fallaría, como el 16/12/2026.
 - **Archivos preparados para esa carpeta:** los `tsconfig.json` ya incluyen `.next-nuevo/types`. Si no, Next los
   reescribe al compilar y el checkout de producción queda con cambios. `.next-nuevo/`, `.next-anterior/` y
   `.next-fallido/` están en `.gitignore`: si no, el checkout de producción quedaría con cambios y la siguiente

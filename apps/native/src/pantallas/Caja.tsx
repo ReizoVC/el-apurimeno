@@ -83,10 +83,8 @@ export function AbrirTurno({
 
 interface Props {
   turno: Turno;
-  /** El turno se acaba de cerrar y se muestra el resultado. */
-  onCierre: () => void;
-  /** El cajero ya vio el resultado: se vuelve a la apertura. */
-  onCerrado: () => void;
+  /** El turno quedó cerrado: se muestra el resultado y se sale. */
+  onCerrado: (turno: Turno) => void;
 }
 
 /**
@@ -94,12 +92,8 @@ interface Props {
  * RN-34): el cajero ingresa lo contado sin ver el esperado; el esperado y la diferencia se muestran recién
  * con el turno ya cerrado.
  */
-export function Caja({ turno, onCierre, onCerrado }: Props) {
+export function Caja({ turno, onCerrado }: Props) {
   const [movimientos, setMovimientos] = useState<MovimientoCaja[]>([]);
-  const [cerrado, setCerrado] = useState<Turno | null>(null);
-
-  if (cerrado !== null)
-    return <ResultadoCierre turno={cerrado} onContinuar={onCerrado} />;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -135,12 +129,7 @@ export function Caja({ turno, onCierre, onCerrado }: Props) {
           )}
         </CardContent>
       </Card>
-      <CerrarTurno
-        onCerrado={(t) => {
-          setCerrado(t);
-          onCierre();
-        }}
-      />
+      <CerrarTurno onCerrado={onCerrado} />
     </div>
   );
 }
@@ -334,12 +323,13 @@ function CerrarTurno({ onCerrado }: { onCerrado: (turno: Turno) => void }) {
   );
 }
 
-function ResultadoCierre({
+/** Resultado del arqueo. La sesión ya terminó: lo único que queda es salir. */
+export function ResultadoCierre({
   turno,
-  onContinuar,
+  onSalir,
 }: {
   turno: Turno;
-  onContinuar: () => void;
+  onSalir: () => void;
 }) {
   const filas: [string, string][] = [
     ["Efectivo inicial", soles(turno.efectivoInicial)],
@@ -379,8 +369,8 @@ function ResultadoCierre({
         )}
       </CardContent>
       <CardFooter>
-        <Button className="w-full" onClick={onContinuar}>
-          Continuar
+        <Button className="w-full" onClick={onSalir}>
+          Salir
         </Button>
       </CardFooter>
     </Card>

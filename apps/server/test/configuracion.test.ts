@@ -7,7 +7,7 @@ import {
   type ConfiguracionGlobal,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -21,7 +21,7 @@ beforeEach(async () => {
 afterEach(() => e.cerrar());
 
 const ingreso = async (habitacionId: string, clave: string, pagos: unknown[] = [efectivo(4000)]) =>
-  e.llamar("POST", RUTAS.registrarIngreso, cajero, { habitacionId, clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos }, clave);
+  e.llamar("POST", RUTAS.registrarIngreso, cajero, { habitacionId, clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos }, clave);
 
 describe("Configuración global (CU-27; RN-43, RF-50 a RF-52)", () => {
   it("un cambio de horas base rige para los alquileres siguientes; el abierto conserva los suyos", async () => {

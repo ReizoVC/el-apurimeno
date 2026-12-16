@@ -16,7 +16,7 @@ import {
   leerArranque,
 } from "../src/instancia.js";
 import { generarClaves } from "../src/respaldo/cifrado.js";
-import { CONTRASENA, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, CONTRASENA, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 // Instancia de capacitación (docs/INSTALACION_LOCAL.md): aislada de los datos reales, del espejo y de la carpeta
 // sincronizada aunque su entorno traiga las variables de producción.
@@ -142,7 +142,7 @@ describe("Base de capacitación: cuentas, ejemplos y reinicio", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-capacitacion-1",
     );
     expect(ingreso.statusCode).toBe(201);
@@ -171,12 +171,13 @@ describe("Base de capacitación: cuentas, ejemplos y reinicio", () => {
     expect(despues).toEqual(antes);
     expect((await login("capacitacion.admin")).statusCode).toBe(200);
     // Se puede volver a atender desde cero: el ticket vuelve a ser el número 1.
+    await e.prisma.cliente.create({ data: { id: ID_CLIENTE, documento: null, nombre: "Cliente de prueba" } });
     await e.llamar("POST", RUTAS.abrirTurno, cajero, { efectivoInicial: 0 });
     const otra = await e.llamar(
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-capacitacion-3",
     );
     expect(RegistrarIngresoRespuestaSchema.parse(otra.json()).ticket.numero).toBe(1);
@@ -202,7 +203,7 @@ describe("Base de capacitación: cuentas, ejemplos y reinicio", () => {
         method: "POST",
         url: RUTAS.registrarIngreso,
         headers: { ...headers, [CABECERA_IDEMPOTENCIA]: clave },
-        payload: { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+        payload: { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       });
       const { alquiler, ticket } = RegistrarIngresoRespuestaSchema.parse(r.json());
       // La reimpresión también: la copia de capacitación lleva las dos marcas.

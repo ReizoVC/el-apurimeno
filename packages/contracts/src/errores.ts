@@ -16,6 +16,8 @@ export const CodigoErrorNegocioSchema = z.enum([
   "TICKET_ALREADY_VOIDED",
   // Decisión 35: el cliente está vetado y el ingreso no trae un código de autorización.
   "CLIENT_BANNED",
+  // Decisión 43: el ingreso no identifica al cliente.
+  "CLIENT_REQUIRED",
   "AUTH_CODE_INVALID",
   // Decisión 36: un cliente con alquileres no se elimina (son parte del historial).
   "CLIENT_HAS_RENTALS",
@@ -47,6 +49,7 @@ export const MENSAJE_ERROR_NEGOCIO: Readonly<Record<CodigoErrorNegocio, string>>
   INSUFFICIENT_STOCK: "No hay stock suficiente del producto.",
   TICKET_ALREADY_VOIDED: "Este ticket ya fue anulado.",
   CLIENT_BANNED: "Este cliente está vetado: solo puede entrar con un código de autorización de un Administrador.",
+  CLIENT_REQUIRED: "Escriba el DNI o el nombre del cliente para alquilar.",
   CLIENT_HAS_RENTALS: "Este cliente tiene alquileres registrados y no se puede eliminar. Si no debe volver a entrar, vételo.",
   AUTH_CODE_INVALID: "El código de autorización es incorrecto, venció o ya fue utilizado.",
   SHIFT_NOT_OPEN: "No hay un turno de caja abierto.",

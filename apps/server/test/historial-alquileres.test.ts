@@ -7,7 +7,7 @@ import {
   RegistrarIngresoRespuestaSchema,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -27,15 +27,18 @@ const historial = async (query = "") => {
   return FilaHistorialAlquilerSchema.array().parse(r.json());
 };
 
+/** `clienteId: null` deja el alquiler como los anteriores a la decisión 43, que no exigían cliente. */
 async function ingreso(habitacionId: string, clienteId: string | null, clave: string) {
   const r = await e.llamar(
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId, clienteId, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+    { habitacionId, clienteId: clienteId ?? ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
     clave,
   );
-  return RegistrarIngresoRespuestaSchema.parse(r.json());
+  const registrado = RegistrarIngresoRespuestaSchema.parse(r.json());
+  if (clienteId === null) await e.prisma.alquiler.update({ where: { id: registrado.alquiler.id }, data: { clienteId: null } });
+  return registrado;
 }
 
 describe("Historial de alquileres con su cliente (decisión 32)", () => {

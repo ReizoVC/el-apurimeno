@@ -13,7 +13,7 @@ import { cifrarArchivo, descifrarArchivo, ErrorClave, generarClaves, leerClavePr
 import { leerConfiguracionRespaldos, type ConfiguracionRespaldos } from "../src/respaldo/configuracion.js";
 import { COPIAS_PREVIAS_GUARDADAS, fechaDeCopia, listarCopias, nombreCopia, tomarCopiaPrevia, verificarBase } from "../src/respaldo/copia.js";
 import { copiasDisponibles, restaurar } from "../src/respaldo/restauracion.js";
-import { efectivo, prepararEntorno, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, type Entorno } from "./entorno.js";
 
 let dir: string;
 beforeEach(() => {
@@ -165,7 +165,7 @@ describe("Respaldos desde el servidor (Planos §14.3)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-ingreso-respaldo",
     );
     return RegistrarIngresoRespuestaSchema.parse(r.json()).ticket.creadoEn;
@@ -316,7 +316,7 @@ describe("Restauración completa (RNF-BKP-02)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-restaurar-1",
     );
     expect(await e.app.respaldos.respaldar("LOCAL")).toBe(true);
@@ -326,7 +326,7 @@ describe("Restauración completa (RNF-BKP-02)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-206", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-206", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-restaurar-2",
     );
     await e.app.close();
@@ -428,7 +428,7 @@ describe("Ventana de 2 horas: las copias de cada 15 minutos también van cifrada
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-ventana",
     );
   }

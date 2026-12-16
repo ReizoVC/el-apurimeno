@@ -3,7 +3,7 @@ import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registrarAutenticacion } from "../src/auth.js";
 import { ID_RANGO } from "../src/semilla.js";
-import { CONTRASENA, efectivo, prepararEntorno, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, CONTRASENA, efectivo, prepararEntorno, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 
@@ -12,7 +12,7 @@ beforeEach(async () => {
 });
 afterEach(() => e.cerrar());
 
-const ingreso = { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] };
+const ingreso = { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] };
 
 describe("Autenticación (RN-40, RF-31)", () => {
   it("inicia sesión con usuario y contraseña, y responde el usuario sin credenciales", async () => {

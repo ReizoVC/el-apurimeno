@@ -61,7 +61,9 @@ describe("Clientes vetados (decisión 35)", () => {
     expect(() => exigirIngresoPermitido(vetada, false)).toThrow(expect.objectContaining({ codigo: "CLIENT_BANNED", message: expect.stringContaining("Rompió la TV") }));
     expect(() => exigirIngresoPermitido(vetada, true)).not.toThrow();
     expect(() => exigirIngresoPermitido(ana, false)).not.toThrow();
-    expect(() => exigirIngresoPermitido(null, false)).not.toThrow();
+    // Decisión 43: sin cliente no hay ingreso, ni siquiera con un código.
+    expect(() => exigirIngresoPermitido(null, false)).toThrow(expect.objectContaining({ codigo: "CLIENT_REQUIRED" }));
+    expect(() => exigirIngresoPermitido(null, true)).toThrow(expect.objectContaining({ codigo: "CLIENT_REQUIRED" }));
   });
 });
 

@@ -153,6 +153,7 @@ export async function registrarIngresoServicio(
           const { parametros } = await parametrosVigentes(tx);
           // Decisión 35: un cliente vetado solo entra con un código INGRESO_CLIENTE_VETADO, que se consume con el ticket.
           const filaCliente = entrada.clienteId === null ? null : await tx.cliente.findUnique({ where: { id: entrada.clienteId } });
+          if (entrada.clienteId !== null && filaCliente === null) throw noEncontrado("El cliente");
           const cliente = filaCliente === null ? null : aCliente(filaCliente);
           const valorCodigo = entrada.codigoAutorizacion?.trim() ? entrada.codigoAutorizacion : null;
           exigirIngresoPermitido(cliente, valorCodigo !== null);

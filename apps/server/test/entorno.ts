@@ -44,6 +44,9 @@ export interface Entorno {
   cerrar(): Promise<void>;
 }
 
+/** Cliente sin precio especial ni veto, para los ingresos que no prueban nada del cliente (decisión 43). */
+export const ID_CLIENTE = "cliente-prueba";
+
 export const CONTRASENA = "contrasena-de-prueba";
 
 /** Base SQLite real en un archivo temporal, migrada y sembrada, con la app lista para recibir solicitudes. */
@@ -117,6 +120,7 @@ export async function prepararEntorno(
   };
   await entorno.crearUsuario("cajero", [ID_RANGO.CAJERO]);
   await entorno.crearUsuario("limpieza", [ID_RANGO.LIMPIEZA]);
+  await prisma.cliente.create({ data: { id: ID_CLIENTE, documento: null, nombre: "Cliente de prueba" } });
   return entorno;
 }
 

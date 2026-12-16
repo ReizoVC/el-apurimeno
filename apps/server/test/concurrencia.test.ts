@@ -2,7 +2,7 @@ import { RUTAS, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aAlquiler, datosAlquiler } from "../src/mapeo.js";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -16,7 +16,7 @@ afterEach(() => e.cerrar());
 
 const cuerpoIngreso = (habitacionId = "hab-205") => ({
   habitacionId,
-  clienteId: null,
+  clienteId: ID_CLIENTE,
   horasAdicionalesAlIngreso: 0,
   ajuste: null,
   pagos: [efectivo(4000, 5000)],

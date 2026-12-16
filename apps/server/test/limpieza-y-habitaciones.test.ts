@@ -1,6 +1,6 @@
 import { HabitacionSchema, RUTAS, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -25,7 +25,7 @@ describe("Limpieza (CU-15 a CU-17) · lo que consume apps/cleaning", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-limpieza-1",
     );
     const { alquiler } = RegistrarIngresoRespuestaSchema.parse(ingreso.json());
@@ -114,7 +114,7 @@ describe("Administración de habitaciones (CU-13, CU-14)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-precio-1",
     );
     const { alquiler } = RegistrarIngresoRespuestaSchema.parse(ingreso.json());

@@ -6,7 +6,7 @@ import {
   RegistrarIngresoRespuestaSchema,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -26,7 +26,7 @@ async function ingreso(clave = "clave-ingreso-a") {
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)] },
+    { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)] },
     clave,
   );
   return RegistrarIngresoRespuestaSchema.parse(r.json());

@@ -75,6 +75,8 @@ export function Ingreso({
   const [borrador, setBorrador] = useState<BorradorCliente>({ nuevo: null });
   // El cliente escrito que no se eligió de la lista se registra al cobrar.
   const clientePendiente = cliente === null ? borrador.nuevo : null;
+  // Decisión 43 de contracts: sin DNI ni nombre no se alquila.
+  const sinCliente = cliente === null && clientePendiente === null;
   const [horas, setHoras] = useState(0);
   const [cotizacion, setCotizacion] =
     useState<CotizacionIngresoRespuesta | null>(null);
@@ -303,6 +305,11 @@ export function Ingreso({
         {cotizacion !== null && (
           <SelectorPago total={total} metodos={metodos} onCambio={setPago} />
         )}
+        {sinCliente && (
+          <p className="text-sm text-amber-900">
+            Escriba el DNI o el nombre del cliente para cobrar.
+          </p>
+        )}
       </CardContent>
       <CardFooter className="flex gap-2">
         <BotonCobrar
@@ -311,6 +318,7 @@ export function Ingreso({
           metodos={metodos}
           deshabilitado={
             cotizacion === null ||
+            sinCliente ||
             !productos.listo ||
             (vetado && codigoVeto.trim() === "")
           }

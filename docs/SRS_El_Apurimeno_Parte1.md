@@ -736,7 +736,7 @@ Dada la enorme disparidad de complejidad entre las operaciones del sistema, este
 12. El sistema confirma la operación al cajero, mostrando la nueva hora de salida programada.
 
 **Flujos alternativos:**
-- A1. *Cliente no proporciona documento ni nombre:* el sistema permite continuar sin esos datos (RN establece que se solicitan siempre, pero no son obligatorios); no podrá aplicarse un precio especial en esta visita porque no hay forma de identificarlo.
+- A1. *Cliente no proporciona documento ni nombre:* el sistema permite continuar sin esos datos (RN establece que se solicitan siempre, pero no son obligatorios); no podrá aplicarse un precio especial en esta visita porque no hay forma de identificarlo. **Cambiado el 15/12/2026 (decisión 43 de `packages/contracts/README.md`):** el DNI o el nombre es obligatorio; sin ninguno de los dos no se registra el ingreso.
 - A2. *El cajero aplica un ajuste puntual antes de cobrar:* se ejecuta CU-10 como parte de este flujo, en el paso 8.
 - A3. *El cliente no desea horas adicionales al ingresar:* se omiten los pasos 6 y 7; el resto del flujo continúa sin cambios.
 

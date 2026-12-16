@@ -1,6 +1,6 @@
 import { ClienteSchema, RUTAS, RegistrarIngresoRespuestaSchema, ReimpresionRespuestaSchema, TicketSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -56,7 +56,7 @@ describe("Búsqueda de tickets para reimprimir (CU-22)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-105", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-105", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-reimp-2",
     );
     const numeroSegundo = RegistrarIngresoRespuestaSchema.parse(segundo.json()).ticket.numero;

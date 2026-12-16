@@ -6,7 +6,7 @@ import {
   TurnoSchema,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -24,10 +24,25 @@ function ingreso(cuerpo: Record<string, unknown> = {}, clave = "clave-ingreso-1"
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)], ...cuerpo },
+    { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)], ...cuerpo },
     clave,
   );
 }
+
+describe("Cliente obligatorio al ingresar (decisión 43)", () => {
+  it("sin cliente se puede cotizar, pero no cobrar, y no queda nada a medias", async () => {
+    await abrirTurno();
+    const cuerpo = { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0 };
+    expect((await e.llamar("POST", RUTAS.cotizarIngreso, cajero, cuerpo)).statusCode).toBe(200);
+    const r = await ingreso({ clienteId: null });
+    expect(r.statusCode).toBe(422);
+    expect(r.json()).toMatchObject({ codigo: "CLIENT_REQUIRED" });
+    expect(await e.prisma.ticket.count()).toBe(0);
+    expect((await e.prisma.habitacion.findUniqueOrThrow({ where: { id: "hab-205" } })).estado).toBe("LIBRE");
+    // Un cliente que no existe tampoco sirve.
+    expect((await ingreso({ clienteId: "no-existe" })).statusCode).toBe(404);
+  });
+});
 
 describe("Flujo de ingreso completo, de punta a punta", () => {
   it("turno → cotización → ingreso → hora adicional en sobretiempo → salida → limpieza pendiente → arqueo", async () => {
@@ -39,7 +54,7 @@ describe("Flujo de ingreso completo, de punta a punta", () => {
     // Cotiza la 205 (S/ 40.00) con 2 horas al ingreso: 40 + 2 × 8 = S/ 56.00, salida 00:00.
     const cotizacion = await e.llamar("POST", RUTAS.cotizarIngreso, cajero, {
       habitacionId: "hab-205",
-      clienteId: null,
+      clienteId: ID_CLIENTE,
       horasAdicionalesAlIngreso: 2,
     });
     expect(cotizacion.statusCode).toBe(200);

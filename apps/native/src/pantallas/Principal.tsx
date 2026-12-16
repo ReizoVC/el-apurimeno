@@ -18,8 +18,8 @@ import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
 import { sincronizarReloj } from "../lib/reloj";
 import { mensajeDe, servidor } from "../lib/servidor";
-import type { Sesion } from "../lib/sesion";
-import { AbrirTurno, Caja } from "./Caja";
+import { borrarSesion, type Sesion } from "../lib/sesion";
+import { AbrirTurno, Caja, ResultadoCierre } from "./Caja";
 import { HabitacionOcupada } from "./HabitacionOcupada";
 import { Ingreso } from "./Ingreso";
 import type { CarritoProductos } from "../componentes/ProductosIngreso";
@@ -28,8 +28,6 @@ import { Tablero } from "./Tablero";
 
 /** Cada cuánto se vuelve a pedir el tablero: las salidas y la limpieza cambian estados desde otros equipos. */
 const INTERVALO_TABLERO_MS = 15_000;
-
-const AVISO_CAJA_ABIERTA = "Cierre la caja antes de salir.";
 
 interface Props {
   sesion: Sesion;
@@ -62,6 +60,8 @@ export function Principal({ sesion, onSalir }: Props) {
   const [exito, setExito] = useState<string | null>(null);
   const [pestana, setPestana] = useState<Pestana>("habitaciones");
   const [turno, setTurno] = useState<EstadoTurno>({ tipo: "consultando" });
+  /** El turno que el cajero acaba de cerrar: solo queda ver el resultado y salir. */
+  const [cerrado, setCerrado] = useState<Turno | null>(null);
   /** Sube con cada cobro: el aviso de la impresora se revisa poco después. */
   const [cobros, setCobros] = useState(0);
   /** Productos del ingreso abierto: los agregan el panel de ingreso y la pestaña Tienda. */
@@ -137,9 +137,16 @@ export function Principal({ sesion, onSalir }: Props) {
     }
     setExito(null);
     setPestana("caja");
-    setAviso(AVISO_CAJA_ABIERTA);
+    setAviso("Cierre la caja antes de salir.");
     if (turno.tipo !== "abierto") void cargarTablero();
   };
+
+  if (cerrado !== null)
+    return (
+      <div className="flex min-h-screen items-center bg-muted/30 p-4">
+        <ResultadoCierre turno={cerrado} onSalir={onSalir} />
+      </div>
+    );
 
   const elegida =
     tablero?.habitaciones.find((h) => h.habitacion.id === seleccionada) ?? null;
@@ -221,12 +228,10 @@ export function Principal({ sesion, onSalir }: Props) {
           <Caja
             key={turno.turno.id}
             turno={turno.turno}
-            onCierre={() =>
-              setAviso((a) => (a === AVISO_CAJA_ABIERTA ? null : a))
-            }
-            onCerrado={() => {
-              setTurno({ tipo: "sin-turno", aviso: null });
-              setPestana("habitaciones");
+            onCerrado={(t) => {
+              // La sesión guardada se borra ya: si cierran la ventana sin presionar "Salir", también queda cerrada.
+              borrarSesion();
+              setCerrado(t);
             }}
           />
         )}

@@ -10,7 +10,7 @@ import { periodoDelDia } from "@apurimeno/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import type { OpcionesEspejo } from "../src/espejo/control.js";
 import { ErrorEspejo, type LoteEspejo, type TransporteEspejo } from "../src/espejo/transporte.js";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 /** Espejo en memoria: guarda cada lote publicado; puede fallar o quedarse esperando a pedido de la prueba. */
 class EspejoFalso implements TransporteEspejo {
@@ -58,7 +58,7 @@ async function unDiaDeTrabajo() {
         "POST",
         RUTAS.registrarIngreso,
         cajero,
-        { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+        { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
         "clave-ingreso-espejo",
       )
     ).json(),
@@ -147,7 +147,7 @@ describe("Sincronización con el espejo en la nube (ADR-06, RF-60)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-101", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(2500)] },
+      { habitacionId: "hab-101", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(2500)] },
       "clave-ingreso-sin-internet",
     );
     expect(cobro.statusCode).toBe(201);

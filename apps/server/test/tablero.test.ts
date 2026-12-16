@@ -1,6 +1,6 @@
 import { RUTAS, RegistrarIngresoRespuestaSchema, TableroSchema, TurnoActualRespuestaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -20,7 +20,7 @@ describe("Tablero del POS (Planos §11.2)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-tablero-1",
     );
     const { alquiler, ticket } = RegistrarIngresoRespuestaSchema.parse(r.json());
@@ -42,7 +42,7 @@ describe("Tablero del POS (Planos §11.2)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-tablero-2",
     );
     const estado = async () => (await tablero()).habitaciones.find((h) => h.habitacion.id === "hab-205")?.alquiler?.estadoTemporal;

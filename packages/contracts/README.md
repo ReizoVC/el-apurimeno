@@ -449,7 +449,8 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Ingreso:** con un cliente vetado, el servidor rechaza con `CLIENT_BANNED` salvo que el ingreso traiga un código
       `INGRESO_CLIENTE_VETADO` de un Administrador. El código se consume con el ticket del ingreso, igual que una
       anulación, y queda `INGRESO_CLIENTE_VETADO_AUTORIZADO` en la auditoría.
-    - **Solo protege si el cliente se identifica:** si da otro nombre o no se identifica, el sistema no lo reconoce.
+    - **Solo protege si el cliente da sus datos reales:** si da otro nombre, el sistema no lo reconoce (identificarse es
+      obligatorio desde la decisión 43).
     - **Compatibilidad:** `veto` vale null si no llega, pero un POS anterior, estricto, rechaza un cliente con el campo
       nuevo: el POS y el servidor se actualizan juntos, como hace la actualización remota.
 36. **Eliminar un cliente** (`DELETE /clientes/:id` con `{ motivo }`, `CLIENTE_ELIMINADO`, `CLIENT_HAS_RENTALS`). Pedido
@@ -527,6 +528,12 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     exigen turno propio, así que un Administrador no puede hacerlo en el POS con su cuenta mientras la caja sea de otra
     persona; la anulación se hace desde la sesión de quien tiene la caja, con un código de autorización (RF-65).
     El POS tampoco deja cerrar sesión con el turno abierto. **Compatibilidad:** sin cambios de esquema; las apps muestran el mensaje del servidor.
+
+43. **El cliente es obligatorio al ingresar** (`POST` del ingreso, `CLIENT_REQUIRED`; cambia CU-04 A1). Decisión de
+    Reizo el 15/12/2026: sin nombre ni DNI, un cliente vetado entraba sin que el sistema avisara. Basta uno de los dos
+    datos. La cotización sigue aceptando `clienteId: null`, porque el precio se ve antes de identificar al cliente. La
+    venta de la tienda no pide cliente. Los alquileres anteriores sin cliente no cambian. **Compatibilidad:** sin
+    cambios de esquema; un POS anterior muestra el mensaje del servidor al cobrar.
 
 ## Decisiones pendientes que afectan el contrato
 

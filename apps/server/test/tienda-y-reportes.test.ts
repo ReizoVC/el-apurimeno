@@ -9,7 +9,7 @@ import {
   TicketSchema,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -132,7 +132,7 @@ describe("Reportes (§25)", () => {
           "POST",
           RUTAS.registrarIngreso,
           cajero,
-          { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+          { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
           "clave-r-1",
         )
       ).json(),
@@ -163,7 +163,7 @@ describe("Reportes (§25)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 2, ajuste: null, pagos: [efectivo(5600)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 2, ajuste: null, pagos: [efectivo(5600)] },
       "clave-o-1",
     );
     await e.llamar("POST", RUTAS.cerrarTurno, cajero, { efectivoContado: 15500, comentario: "faltó S/ 1.00" });

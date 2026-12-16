@@ -9,7 +9,7 @@ import {
   UsuarioSchema,
 } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -201,7 +201,7 @@ describe("Movimientos manuales de caja (CU-18, RF-42)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-caja-1",
     );
     const retiro = await e.llamar("POST", RUTAS.movimientosCaja, cajero, { tipo: "RETIRO", monto: 3000, motivo: "pago de agua" }, "clave-caja-2");

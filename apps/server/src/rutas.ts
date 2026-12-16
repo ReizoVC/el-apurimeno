@@ -59,6 +59,8 @@ import {
   DetalleAlquilerSchema,
   FilaHistorialAlquilerSchema,
   HistorialAlquileresConsultaSchema,
+  HistorialConsultaSchema,
+  HistorialSchema,
 } from "@apurimeno/contracts";
 import { puede } from "@apurimeno/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -105,6 +107,7 @@ import {
 } from "./servicios/turnos.js";
 import { anularDeudaServicio, cobrarDeudaServicio, listarDeudas, registrarIngresoSinCobrarServicio } from "./servicios/deudas.js";
 import { clienteDeAlquilerServicio, detalleAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
+import { historialServicio } from "./servicios/historial.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
 
@@ -249,6 +252,10 @@ export function registrarRutas(
     FilaHistorialAlquilerSchema.array().parse(
       await historialAlquileresServicio(ctx(request), validar(HistorialAlquileresConsultaSchema, request.query)),
     ),
+  );
+
+  app.get(RUTAS.historial, { config: { operacion: "CONSULTAR_HISTORIAL_ALQUILERES" } }, async (request) =>
+    HistorialSchema.parse(await historialServicio(ctx(request), validar(HistorialConsultaSchema, request.query))),
   );
 
   app.get(RUTAS.clienteDeAlquiler, { config: { operacion: "CONSULTAR_CLIENTE_DE_ALQUILER" } }, async (request: ConId) =>

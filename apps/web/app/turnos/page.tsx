@@ -7,7 +7,6 @@ import type { FilaTurno } from "@apurimeno/contracts";
 import { Badge } from "@apurimeno/ui/components/badge";
 import { Button } from "@apurimeno/ui/components/button";
 import { Card, CardContent } from "@apurimeno/ui/components/card";
-import { Input } from "@apurimeno/ui/components/input";
 import {
   diaLargo,
   diaLima,
@@ -17,9 +16,13 @@ import {
   soles,
   sumarDias,
 } from "@apurimeno/formato";
-import { Aviso, Campo, Encabezado } from "../../src/componentes/comunes";
+import { Aviso, Encabezado } from "../../src/componentes/comunes";
 import { EstadoCaja } from "../../src/componentes/EstadoCaja";
-import { hoyLima, type Dias } from "../../src/componentes/Periodo";
+import {
+  ElegirFechas,
+  hoyLima,
+  type Dias,
+} from "../../src/componentes/Periodo";
 import { useCarga } from "../../src/lib/carga";
 import { servidor } from "../../src/lib/servidor";
 
@@ -128,41 +131,6 @@ function Turnos() {
         </section>
       ))}
     </>
-  );
-}
-
-function ElegirFechas({
-  valor,
-  onCambio,
-}: {
-  valor: Dias;
-  onCambio: (dias: Dias) => void;
-}) {
-  const [desde, setDesde] = useState(valor.desde);
-  const [hasta, setHasta] = useState(valor.hasta);
-  return (
-    <div className="flex flex-wrap items-end gap-3">
-      <Campo etiqueta="Desde">
-        <Input
-          type="date"
-          value={desde}
-          onChange={(e) => setDesde(e.target.value)}
-        />
-      </Campo>
-      <Campo etiqueta="Hasta">
-        <Input
-          type="date"
-          value={hasta}
-          onChange={(e) => setHasta(e.target.value)}
-        />
-      </Campo>
-      <Button
-        disabled={desde === "" || hasta === "" || desde > hasta}
-        onClick={() => onCambio({ desde, hasta })}
-      >
-        Ver
-      </Button>
-    </div>
   );
 }
 

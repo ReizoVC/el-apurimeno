@@ -140,9 +140,13 @@ export function hora12(valor: Date | string): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${p.minute} ${h < 12 ? "a. m." : "p. m."}`;
 }
 
+/** "2026-12-15" → "mar 15 dic". */
+export function diaCorto(dia: Dia): string {
+  const [semana = "", numero = "", , mes = ""] = diaLargo(dia).split(" ");
+  return `${semana.slice(0, 3)} ${numero} ${mes.slice(0, 3)}`;
+}
+
 /** "mar 15 dic, 8:05 p. m.", en hora de Lima. */
 export function diaYHora(valor: Date | string): string {
-  const dia = diaLima(valor);
-  const [semana = "", numero = "", , mes = ""] = diaLargo(dia).split(" ");
-  return `${semana.slice(0, 3)} ${numero} ${mes.slice(0, 3)}, ${hora12(valor)}`;
+  return `${diaCorto(diaLima(valor))}, ${hora12(valor)}`;
 }

@@ -568,6 +568,15 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - Con la caja abierta no se envía el cierre (RN-34), pero sí los cobros, que `reports.view` ya permitía ver.
     - Los nombres de clientes solo salen con `client_pricing.manage` (decisión 32).
     - **Compatibilidad:** rutas nuevas; las de reportes anteriores siguen igual.
+48. **Un solo historial** (`GET /historial`; `client_pricing.manage`, como la decisión 32). Reemplaza en el Dashboard a
+    "Historial de alquileres". Pedido de la clienta, que aprobó el diseño el 16/12/2026.
+    - Cada alquiler va en el **día en que entró el cliente**, con todo lo que pagó, también lo que pagó después.
+    - Una venta de tienda solo guarda la habitación (RES-02). Se le asigna a **quien la ocupaba en ese momento**. Si el
+      cajero no indicó la habitación, sale suelta, sin cliente.
+    - Por eso los totales son de las estancias y ventas de la lista, y pueden no ser iguales a lo vendido en esos días.
+    - **Anulados** va por la fecha en que se anuló, con el motivo, quién anuló y quién autorizó con un código. Es solo de
+      consulta: no avisa a nadie. Un alquiler anulado sale ahí y no en la lista.
+    - **Compatibilidad:** ruta nueva; `GET /alquileres/historial` sigue igual y la ficha del cliente la usa.
 
 ## Decisiones pendientes que afectan el contrato
 

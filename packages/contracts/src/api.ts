@@ -62,6 +62,8 @@ export const RUTAS = {
   anularDeuda: "/deudas/:id/anulacion",
   /** Historial de alquileres con su cliente (decisión 32): solo con `client_pricing.manage`, nunca el cajero. */
   historialAlquileres: "/alquileres/historial",
+  /** Habitación, cliente y tienda en una sola lista, con los anulados (decisión 48). Mismo permiso. */
+  historial: "/historial",
   /** Quién ocupa la habitación, solo mientras el alquiler está abierto (decisión 32). */
   clienteDeAlquiler: "/alquileres/:id/cliente",
   /** Todo un alquiler: estancia, horas adicionales y cobros completos (decisión 34). Mismo permiso que el historial. */
@@ -445,6 +447,96 @@ export const FilaHistorialAlquilerSchema = z
   })
   .strict();
 export type FilaHistorialAlquiler = z.infer<typeof FilaHistorialAlquilerSchema>;
+
+/** Filtro del historial (decisión 48). Periodo [desde, hasta) en UTC; el Dashboard lo arma con días de Lima. */
+export const HistorialConsultaSchema = z
+  .object({ desde: FechaISOSchema, hasta: FechaISOSchema, habitacionId: IdSchema.optional(), clienteId: IdSchema.optional() })
+  .strict()
+  .refine((p) => p.desde < p.hasta, { path: ["hasta"], message: "El periodo debe terminar después de empezar." });
+export type HistorialConsulta = z.infer<typeof HistorialConsultaSchema>;
+
+/** Qué se cobró en un ticket, contado para leer: horas adicionales y productos, sin precios unitarios. */
+export const CobroHistorialSchema = z
+  .object({
+    ticketId: IdSchema,
+    origen: OrigenTicketSchema,
+    horas: z.number().int().nonnegative(),
+    productos: z.array(z.object({ descripcion: TextoRequeridoSchema, cantidad: MilesimasSchema.positive() }).strict()),
+    monto: CentimosSchema,
+    metodosPago: z.array(TextoRequeridoSchema),
+  })
+  .strict();
+export type CobroHistorial = z.infer<typeof CobroHistorialSchema>;
+
+/** Un alquiler con todo lo que pagó, o una venta de tienda que no es de ningún alquiler (`alquiler` null). */
+export const FilaHistorialSchema = z
+  .object({
+    /** Ingreso del alquiler, o momento de la venta. */
+    cuando: FechaISOSchema,
+    alquiler: z
+      .object({
+        id: IdSchema,
+        cerradoEn: FechaISOSchema.nullable(),
+        salidaSinPago: z.boolean(),
+        /** Deuda pendiente de la habitación (decisión 44); 0 si no debe. */
+        debe: CentimosSchema,
+      })
+      .strict()
+      .nullable(),
+    habitacionNumero: TextoRequeridoSchema.nullable(),
+    cliente: z.object({ id: IdSchema, nombre: TextoRequeridoSchema }).strict().nullable(),
+    cajeroNombre: TextoRequeridoSchema,
+    /** Solo cobros vigentes. */
+    cobros: z.array(CobroHistorialSchema),
+    totalHabitacion: CentimosSchema,
+    totalTienda: CentimosSchema,
+  })
+  .strict();
+export type FilaHistorial = z.infer<typeof FilaHistorialSchema>;
+
+/** Un cobro anulado en el periodo. `autorizadoPorNombre`: quién generó el código; null si anuló con su propio permiso. */
+export const AnuladoHistorialSchema = z
+  .object({
+    cobro: CobroHistorialSchema,
+    cobradoEn: FechaISOSchema,
+    anuladoEn: FechaISOSchema,
+    habitacionNumero: TextoRequeridoSchema.nullable(),
+    clienteNombre: TextoRequeridoSchema.nullable(),
+    motivo: z.string(),
+    anuladoPorNombre: TextoRequeridoSchema,
+    autorizadoPorNombre: TextoRequeridoSchema.nullable(),
+  })
+  .strict();
+export type AnuladoHistorial = z.infer<typeof AnuladoHistorialSchema>;
+
+export const HistorialSchema = z
+  .object({
+    /** De lo más nuevo a lo más antiguo. */
+    filas: z.array(FilaHistorialSchema),
+    resumen: z
+      .object({
+        habitaciones: CentimosSchema,
+        tienda: CentimosSchema,
+        ventasTienda: z.number().int().nonnegative(),
+        alquileres: z.number().int().nonnegative(),
+        clientes: z.number().int().nonnegative(),
+        /** El cliente que vino más veces; null si nadie repitió o hay empate. */
+        masFrecuente: z.object({ nombre: TextoRequeridoSchema, veces: z.number().int().positive() }).strict().nullable(),
+      })
+      .strict(),
+    anulados: z.array(AnuladoHistorialSchema),
+    resumenAnulados: z
+      .object({
+        cantidad: z.number().int().nonnegative(),
+        monto: CentimosSchema,
+        porTrabajador: z.array(
+          z.object({ nombre: TextoRequeridoSchema, cantidad: z.number().int().positive(), monto: CentimosSchema }).strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+export type Historial = z.infer<typeof HistorialSchema>;
 
 /**
  * Detalle de un alquiler (decisión 34): lo de su fila del historial, más las horas adicionales y los tickets completos,

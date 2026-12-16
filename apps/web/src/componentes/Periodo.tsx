@@ -16,7 +16,7 @@ export function hoyLima(): string {
   return diaLima(new Date());
 }
 
-function atajos(): { etiqueta: string; dias: Dias }[] {
+export function atajos(): { etiqueta: string; dias: Dias }[] {
   const hoy = hoyLima();
   return [
     { etiqueta: "Hoy", dias: { desde: hoy, hasta: hoy } },
@@ -84,6 +84,42 @@ export function SelectorPeriodo({
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Dos fechas y "Ver", para las pantallas que ya tienen sus propios atajos. */
+export function ElegirFechas({
+  valor,
+  onCambio,
+}: {
+  valor: Dias;
+  onCambio: (dias: Dias) => void;
+}) {
+  const [desde, setDesde] = useState(valor.desde);
+  const [hasta, setHasta] = useState(valor.hasta);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Campo etiqueta="Desde">
+        <Input
+          type="date"
+          value={desde}
+          onChange={(e) => setDesde(e.target.value)}
+        />
+      </Campo>
+      <Campo etiqueta="Hasta">
+        <Input
+          type="date"
+          value={hasta}
+          onChange={(e) => setHasta(e.target.value)}
+        />
+      </Campo>
+      <Button
+        disabled={desde === "" || hasta === "" || desde > hasta}
+        onClick={() => onCambio({ desde, hasta })}
+      >
+        Ver
+      </Button>
     </div>
   );
 }

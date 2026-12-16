@@ -19,6 +19,7 @@ import {
   MovimientoStockRespuestaSchema,
   PrecioEspecialRespuestaSchema,
   ProductoSchema,
+  HistorialSchema,
   RUTAS,
   RangoRespuestaSchema,
   ReimpresionRespuestaSchema,
@@ -39,6 +40,7 @@ import {
   type AuditoriaConsulta,
   type ClienteEntrada,
   type HistorialAlquileresConsulta,
+  type HistorialConsulta,
   type ConfiguracionGlobal,
   type ConteoStockEntrada,
   type DestinoRespaldo,
@@ -358,6 +360,8 @@ export const servidor = {
       `${RUTAS.historialAlquileres}${query({ ...c })}`,
       FilaHistorialAlquilerSchema.array(),
     ),
+  historial: (c: HistorialConsulta) =>
+    llamar("GET", `${RUTAS.historial}${query({ ...c })}`, HistorialSchema),
   detalleAlquiler: (id: string) =>
     llamar("GET", conId(RUTAS.detalleAlquiler, id), DetalleAlquilerSchema),
   movimientosInventario: (productoId: string | undefined) =>

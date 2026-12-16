@@ -105,7 +105,7 @@ export function TablaAlquileres({
             <TableCell className="text-right">
               <Button variant="ghost" size="sm" asChild>
                 <Link
-                  href={`/administracion/alquileres/detalle?id=${f.alquiler.id}`}
+                  href={`/historial/detalle?id=${f.alquiler.id}`}
                 >
                   Ver
                 </Link>

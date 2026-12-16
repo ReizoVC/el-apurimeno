@@ -80,6 +80,12 @@ const SECCIONES: {
     grupo: "",
   },
   {
+    href: "/historial",
+    etiqueta: "Historial",
+    permiso: "client_pricing.manage",
+    grupo: "",
+  },
+  {
     href: "/administracion/habitaciones",
     etiqueta: "Habitaciones",
     permiso: "rooms.manage",
@@ -88,12 +94,6 @@ const SECCIONES: {
   {
     href: "/administracion/clientes",
     etiqueta: "Clientes y precios",
-    permiso: "client_pricing.manage",
-    grupo: "Administración",
-  },
-  {
-    href: "/administracion/alquileres",
-    etiqueta: "Historial de alquileres",
     permiso: "client_pricing.manage",
     grupo: "Administración",
   },

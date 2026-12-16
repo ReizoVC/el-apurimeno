@@ -207,6 +207,10 @@ function Principal {
     $nuevo = Join-Path $dir ".next-nuevo"
     $registro = Join-Path $logs "compilacion-$($p.Carpeta).log"
     if (Test-Path $nuevo) { Remove-Item -Recurse -Force $nuevo }   # restos de una corrida anterior
+    # Los tipos que generó el build en uso: tsconfig.json los incluye, y los de una página movida o quitada hacen fallar
+    # la compilación (pasó el 16/12/2026). Solo sirven para revisar tipos; `next start` no los usa.
+    $tiposViejos = Join-Path $dir ".next\types"
+    if (Test-Path $tiposViejos) { Remove-Item -Recurse -Force $tiposViejos }
     Write-Host "Compilando $($p.Titulo) en .next-nuevo (los servicios siguen funcionando)..."
     $env:CARPETA_COMPILACION = ".next-nuevo"
     $inicio = Get-Date

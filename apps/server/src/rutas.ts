@@ -52,6 +52,7 @@ import {
   TicketsConsultaSchema,
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
+  DetalleCierreRespuestaSchema,
   ClienteDeAlquilerRespuestaSchema,
   DetalleAlquilerSchema,
   FilaHistorialAlquilerSchema,
@@ -95,6 +96,7 @@ import {
   cerrarTurnoPropio,
   forzarCierreTurnoServicio,
   listarTurnosAbiertos,
+  detalleCierreServicio,
   registrarMovimientoCajaServicio,
   turnoActualServicio,
 } from "./servicios/turnos.js";
@@ -148,6 +150,10 @@ export function registrarRutas(
 
   app.post(RUTAS.cerrarTurno, { config: { operacion: "CERRAR_TURNO" } }, async (request) =>
     TurnoRespuestaSchema.parse(await cerrarTurnoPropio(ctx(request), validar(CerrarTurnoEntradaSchema, request.body), secretoCodigos)),
+  );
+
+  app.get(RUTAS.detalleCierre, { config: { operacion: "CONSULTAR_DETALLE_CIERRE" } }, async (request: ConId) =>
+    DetalleCierreRespuestaSchema.parse(await detalleCierreServicio(ctx(request), request.params.id)),
   );
 
   app.get(RUTAS.turnosAbiertos, { config: { operacion: "FORZAR_CIERRE_TURNO" } }, async (request) =>

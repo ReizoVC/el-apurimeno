@@ -6,6 +6,7 @@ import {
   type ForzarCierreTurnoEntrada,
   type MovimientoCaja,
   type MovimientoCajaEntrada,
+  type DetalleCierre,
   type Turno,
 } from "@apurimeno/contracts";
 import {
@@ -15,6 +16,7 @@ import {
   cierreExigeCodigo,
   forzarCierreTurno,
   prepararMovimientoCaja,
+  detallarCierre,
   validarCodigoAutorizacion,
 } from "@apurimeno/domain";
 import { auditar } from "../auditoria.js";
@@ -84,12 +86,24 @@ export async function abrirTurno(ctx: ContextoServicio, entrada: AbrirTurnoEntra
   return turno;
 }
 
+/** Todo lo que movió la caja en un turno: tickets, movimientos manuales y los métodos de pago. */
+async function cajaDe(tx: Transaccion, turnoId: string) {
+  const tickets = await tx.ticket.findMany({ where: { turnoId }, include: INCLUIR_TICKET });
+  const movimientos = await tx.movimientoCaja.findMany({ where: { turnoId } });
+  const metodos = await tx.metodoPago.findMany();
+  return [tickets.map(aTicket), movimientos.map(aMovimientoCaja), metodos.map(aMetodoPago)] as const;
+}
+
 /** Efectivo esperado del turno (RN-33, RN-35): inicial + cobros en métodos que afectan caja ± movimientos. */
 async function efectivoEsperadoDe(tx: Transaccion, turno: Turno): Promise<number> {
-  const tickets = await tx.ticket.findMany({ where: { turnoId: turno.id }, include: INCLUIR_TICKET });
-  const movimientos = await tx.movimientoCaja.findMany({ where: { turnoId: turno.id } });
-  const metodos = await tx.metodoPago.findMany();
-  return calcularEfectivoEsperado(turno, tickets.map(aTicket), movimientos.map(aMovimientoCaja), metodos.map(aMetodoPago));
+  return calcularEfectivoEsperado(turno, ...(await cajaDe(tx, turno.id)));
+}
+
+/** Detalle del cierre de un turno propio ya cerrado (decisión 46). Uno ajeno responde como si no existiera. */
+export async function detalleCierreServicio(ctx: ContextoServicio, turnoId: string): Promise<DetalleCierre> {
+  const fila = await ctx.prisma.turno.findFirst({ where: { id: turnoId, usuarioId: ctx.usuario.id } });
+  if (fila === null) throw noEncontrado("El turno");
+  return detallarCierre(aTurno(fila), ...(await cajaDe(ctx.prisma, turnoId)));
 }
 
 /** Cuántos intentos de cierre de este turno se rechazaron por diferencia sin comentario (decisión 25). */

@@ -91,3 +91,31 @@ export const MovimientoCajaSchema = z
   })
   .strict();
 export type MovimientoCaja = z.infer<typeof MovimientoCajaSchema>;
+
+/**
+ * Lo que pasó en la caja de un turno cerrado (decisión 46). `cobrado` incluye los cobros que después se anularon:
+ * su devolución va aparte en `devuelto`, en el turno en que se hizo. Por eso, en los métodos que afectan caja,
+ * efectivo inicial + cobrado − devuelto + ingresos − retiros = efectivo esperado.
+ */
+export const DetalleCierreSchema = z
+  .object({
+    turnoId: IdSchema,
+    /** Solo los métodos con algún cobro o devolución en el turno. */
+    porMetodoPago: z.array(
+      z
+        .object({
+          metodoPagoId: IdSchema,
+          nombre: TextoRequeridoSchema,
+          afectaCaja: z.boolean(),
+          cobrado: CentimosSchema,
+          devuelto: CentimosSchema,
+        })
+        .strict(),
+    ),
+    anulaciones: z.number().int().nonnegative(),
+    devuelto: CentimosSchema,
+    ingresosManuales: CentimosSchema,
+    retirosManuales: CentimosSchema,
+  })
+  .strict();
+export type DetalleCierre = z.infer<typeof DetalleCierreSchema>;

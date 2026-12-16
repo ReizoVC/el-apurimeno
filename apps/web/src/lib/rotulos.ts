@@ -62,7 +62,7 @@ export const PERMISO: Record<Permiso, string> = {
   "sales.sell": "Vender en la tienda",
   "store.manual_adjustment": "Ajustar el precio de una venta",
   "inventory.manage": "Gestionar productos e inventario",
-  "cleaning.mark_ready": "Marcar habitaciones como listas",
+  "cleaning.mark_ready": "Marcar habitaciones limpias o sucias",
   "tickets.void": "Anular cobros",
   "tickets.reprint": "Reimprimir comprobantes",
   "reports.view": "Ver reportes",

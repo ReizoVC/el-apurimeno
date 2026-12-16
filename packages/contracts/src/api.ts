@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AlquilerSchema, HoraAdicionalSchema } from "./alquileres.js";
 import { AccionAuditoriaSchema, RegistroAuditoriaSchema, TipoEntidadAuditadaSchema } from "./auditoria.js";
-import { MovimientoCajaSchema, TurnoSchema } from "./caja.js";
+import { MovimientoCajaSchema, DetalleCierreSchema, TurnoSchema } from "./caja.js";
 import { ClienteSchema, PrecioEspecialClienteSchema } from "./clientes.js";
 import {
   CentimosConSignoSchema,
@@ -45,6 +45,8 @@ export const RUTAS = {
   cerrarTurno: "/turnos/actual/cierre",
   turnosAbiertos: "/turnos/abiertos",
   forzarCierreTurno: "/turnos/:id/cierre-forzado",
+  /** Detalle del cierre de un turno propio ya cerrado (decisión 46). */
+  detalleCierre: "/turnos/:id/detalle-cierre",
   tablero: "/tablero",
   cotizarIngreso: "/alquileres/cotizacion",
   registrarIngreso: "/alquileres",
@@ -84,6 +86,8 @@ export const RUTAS = {
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
   marcarHabitacionLista: "/habitaciones/:id/lista",
+  /** Devuelve a limpieza una habitación libre (decisión 45). */
+  marcarHabitacionSucia: "/habitaciones/:id/sucia",
   reportarMantenimiento: "/habitaciones/:id/reporte-mantenimiento",
   // Administración de habitaciones (CU-13, CU-14).
   habitaciones: "/habitaciones",
@@ -223,6 +227,9 @@ export const CerrarTurnoEntradaSchema = z
 export type CerrarTurnoEntrada = z.infer<typeof CerrarTurnoEntradaSchema>;
 
 export const TurnoRespuestaSchema = TurnoSchema;
+
+/** Detalle del cierre: solo de un turno propio y ya cerrado, para no revelar el esperado antes (decisión 46). */
+export const DetalleCierreRespuestaSchema = DetalleCierreSchema;
 
 /** Turno abierto de quien consulta, o null si no tiene: el POS lo pide al iniciar (RN-32). */
 export const TurnoActualRespuestaSchema = z.object({ turno: TurnoSchema.nullable() }).strict();

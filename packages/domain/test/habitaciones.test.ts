@@ -6,6 +6,7 @@ import {
   liberarPorAnulacion,
   liberarPorSalida,
   marcarHabitacionLista,
+  marcarHabitacionSucia,
   ocuparHabitacion,
   reactivarHabitacion,
   reportarMantenimiento,
@@ -31,6 +32,11 @@ describe("RN-29 · la salida deja la habitación pendiente de limpieza", () => {
 });
 
 describe("RN-30 · limpieza la marca lista, sin confirmación del cajero", () => {
+  it("LIBRE → PENDIENTE_LIMPIEZA si se marcó limpia por error; una ocupada no (decisión 45)", () => {
+    expect(marcarHabitacionSucia(habitacion()).estado).toBe("PENDIENTE_LIMPIEZA");
+    expect(() => marcarHabitacionSucia(habitacion({ estado: "OCUPADA" }))).toThrow(codigo("INVALID_STATE_TRANSITION"));
+  });
+
   it("PENDIENTE_LIMPIEZA → LIBRE", () => {
     expect(marcarHabitacionLista(habitacion({ estado: "PENDIENTE_LIMPIEZA" })).estado).toBe("LIBRE");
   });

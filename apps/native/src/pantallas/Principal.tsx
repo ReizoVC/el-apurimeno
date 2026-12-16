@@ -8,6 +8,7 @@ import type {
 import { Button } from "@apurimeno/ui/components/button";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -15,6 +16,7 @@ import {
 import { Aviso } from "../componentes/Aviso";
 import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { ListaDeudas } from "../componentes/Deudas";
+import { BotonLimpieza } from "../componentes/BotonLimpieza";
 import { AvisoImpresora } from "../componentes/AvisoImpresora";
 import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
@@ -74,6 +76,7 @@ export function Principal({ sesion, onSalir }: Props) {
     new Map(),
   );
 
+  const marcaLimpieza = tienePermiso(sesion, "cleaning.mark_ready");
   const veDeudas = tienePermiso(sesion, "rentals.checkin");
 
   const cargarTablero = useCallback(async () => {
@@ -130,6 +133,14 @@ export function Principal({ sesion, onSalir }: Props) {
     },
     [cargarTablero],
   );
+
+  /** Cambiar la limpieza no es un cobro: no revisa la impresora. */
+  const limpiezaCambiada = (mensaje: string) => {
+    setExito(mensaje);
+    setSeleccionada(null);
+    setCarritoIngreso(new Map());
+    void cargarTablero();
+  };
 
   /** Cobrar una deuda no cierra el ingreso que esté a medio llenar. */
   const deudaCobrada = (mensaje: string) => {
@@ -322,7 +333,14 @@ export function Principal({ sesion, onSalir }: Props) {
                 />
               </div>
               {elegida !== null && (
-                <aside className="sticky top-4 w-[26rem] shrink-0">
+                <aside className="sticky top-4 flex w-[26rem] shrink-0 flex-col gap-3">
+                  {marcaLimpieza && elegida.habitacion.estado === "LIBRE" && (
+                    <BotonLimpieza
+                      key={elegida.habitacion.id}
+                      habitacion={elegida.habitacion}
+                      onCambiada={limpiezaCambiada}
+                    />
+                  )}
                   {elegida.habitacion.estado === "LIBRE" ? (
                     <Ingreso
                       key={elegida.habitacion.id}
@@ -375,6 +393,16 @@ export function Principal({ sesion, onSalir }: Props) {
                           }
                         </CardDescription>
                       </CardHeader>
+                      {marcaLimpieza &&
+                        elegida.habitacion.estado === "PENDIENTE_LIMPIEZA" && (
+                          <CardContent>
+                            <BotonLimpieza
+                              key={elegida.habitacion.id}
+                              habitacion={elegida.habitacion}
+                              onCambiada={limpiezaCambiada}
+                            />
+                          </CardContent>
+                        )}
                     </Card>
                   )}
                 </aside>

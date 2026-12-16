@@ -16,6 +16,7 @@ import {
   listarHabitaciones,
   listarPendientesLimpieza,
   marcarListaServicio,
+  marcarSuciaServicio,
   reactivarHabitacionServicio,
   reportarMantenimientoServicio,
 } from "./servicios/habitaciones.js";
@@ -40,6 +41,10 @@ export function registrarRutasHabitaciones(app: FastifyInstance, prisma: PrismaC
 
   app.post(RUTAS.marcarHabitacionLista, { config: { operacion: "MARCAR_HABITACION_LISTA" } }, async (request: ConId) =>
     HabitacionSchema.parse(await marcarListaServicio(ctx(request), request.params.id)),
+  );
+
+  app.post(RUTAS.marcarHabitacionSucia, { config: { operacion: "MARCAR_HABITACION_SUCIA" } }, async (request: ConId) =>
+    HabitacionSchema.parse(await marcarSuciaServicio(ctx(request), request.params.id)),
   );
 
   // El cuerpo es opcional: apps/cleaning hoy no envía motivo (RF-41 lo recomienda, no lo exige).

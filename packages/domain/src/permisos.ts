@@ -21,6 +21,8 @@ export function permisosEfectivos(usuario: Usuario, rangos: readonly Rango[]): P
 export const PERMISO_POR_OPERACION = {
   ABRIR_TURNO: "shifts.open",
   CERRAR_TURNO: "shifts.close",
+  /** Detalle del cierre del turno propio (decisión 46). */
+  CONSULTAR_DETALLE_CIERRE: "shifts.close",
   FORZAR_CIERRE_TURNO: "shifts.force_close",
   REGISTRAR_MOVIMIENTO_CAJA: "shifts.cash_movement",
   CONSULTAR_TABLERO: "pos.access",
@@ -64,6 +66,7 @@ export const PERMISO_POR_OPERACION = {
   BLOQUEAR_O_REACTIVAR_HABITACION: "rooms.maintenance",
   VER_PENDIENTES_LIMPIEZA: "cleaning.access",
   MARCAR_HABITACION_LISTA: "cleaning.mark_ready",
+  MARCAR_HABITACION_SUCIA: "cleaning.mark_ready",
   REPORTAR_MANTENIMIENTO: "cleaning.mark_ready",
   ANULAR_TICKET: "tickets.void",
   /** Vía del Cajero (RN-46): entra desde el POS y `anularTicket` le exige un código de autorización válido. */

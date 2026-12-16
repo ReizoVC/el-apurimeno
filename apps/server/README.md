@@ -224,6 +224,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `POST /turnos/actual/movimientos` | `REGISTRAR_MOVIMIENTO_CAJA` | Sí |
 | `GET /habitaciones/pendientes-limpieza` | `VER_PENDIENTES_LIMPIEZA` | — |
 | `POST /habitaciones/:id/lista` | `MARCAR_HABITACION_LISTA` | — (decisión 18) |
+| `POST /habitaciones/:id/sucia` | `MARCAR_HABITACION_SUCIA` | — (decisión 45) |
 | `POST /habitaciones/:id/reporte-mantenimiento` | `REPORTAR_MANTENIMIENTO` | — (decisión 18) |
 | `GET /habitaciones` | `CONSULTAR_TABLERO`, `GESTIONAR_HABITACIONES` o `BLOQUEAR_O_REACTIVAR_HABITACION` | — |
 | `POST /habitaciones`, `PUT /habitaciones/:id` | `GESTIONAR_HABITACIONES` | — |
@@ -237,6 +238,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `PUT /usuarios/:id/contrasena` | `GESTIONAR_USUARIOS` | — |
 | `GET /rangos` | `GESTIONAR_USUARIOS` o `GESTIONAR_RANGOS` | — |
 | `POST /rangos`, `PUT /rangos/:id` | `GESTIONAR_RANGOS` | — |
+| `GET /turnos/:id/detalle-cierre` (turno propio y cerrado) | `CONSULTAR_DETALLE_CIERRE` | — |
 | `GET /turnos/abiertos` | `FORZAR_CIERRE_TURNO` | — |
 | `POST /turnos/:id/cierre-forzado` | `FORZAR_CIERRE_TURNO` | — |
 | `GET /configuracion`, `PUT /configuracion` | `CONFIGURAR_PARAMETROS` | — |

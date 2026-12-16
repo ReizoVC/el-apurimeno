@@ -227,6 +227,10 @@ export const servidor = {
     llamar("POST", conId(RUTAS.bloquearHabitacion, id), HabitacionSchema, {
       motivo,
     }),
+  marcarHabitacionLimpia: (id: string) =>
+    llamar("POST", conId(RUTAS.marcarHabitacionLista, id), HabitacionSchema),
+  marcarHabitacionSucia: (id: string) =>
+    llamar("POST", conId(RUTAS.marcarHabitacionSucia, id), HabitacionSchema),
   reactivarHabitacion: (id: string) =>
     llamar("POST", conId(RUTAS.reactivarHabitacion, id), HabitacionSchema),
 

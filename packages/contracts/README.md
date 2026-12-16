@@ -120,7 +120,7 @@ const ticket = resultado.data;
 | `auditoria.ts` | `RegistroAuditoria`, `AccionAuditoria`, `CodigoAutorizacion` | RN-42, RN-46, §23 |
 | `comprobantes.ts` | `TrabajoImpresion`, `CausaFallaImpresora` y sus mensajes, `EstadoImpresora`, `LogoComprobante` | RN-38, RN-39, §20.5, RF-56, RNF-OBS-01 |
 | `configuracion.ts` | `ConfiguracionGlobal` | RN-43, §26 |
-| `espejo.ts` | `ResumenDia`, `ResumenTurno` y sus filas de Postgres, `EstadoEspejo` (estado de la sincronización) | ADR-06, RN-45, RF-60, RF-61 |
+| `espejo.ts` | `ResumenDia`, `DetalleCierre` y sus filas de Postgres, `EstadoEspejo` (estado de la sincronización) | ADR-06, RN-45, RF-60, RF-61 |
 | `respaldo.ts` | Frecuencias y retención de los respaldos, `EstadoRespaldos`, `RespaldarEntrada` | Planos §14.3, RNF-BKP-01, RNF-REC-02 |
 | `api.ts` | `RUTAS`, cuerpos de entrada y respuesta de la API local, `CABECERA_IDEMPOTENCIA`, `RespuestaError`: autenticación, turnos, alquileres, tienda, anulación y reportes | Planos §11, RF-59, §25 |
 
@@ -259,7 +259,7 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - `ResumenDia`: por cada día de Lima, las ventas vigentes (total, por origen y por método de pago con su
       nombre), los cobros del día que hoy están anulados, y la ocupación por habitación de los alquileres que
       ingresaron ese día.
-    - `ResumenTurno`: el arqueo de cada turno **cerrado**, con el nombre del cajero y el comentario de cierre
+    - `DetalleCierre`: el arqueo de cada turno **cerrado**, con el nombre del cajero y el comentario de cierre
       recortado a 200 caracteres. Los turnos abiertos no viajan: su esperado es secreto hasta el cierre (RN-34).
     - **Ocupación es histórica, nunca en vivo.** RN-45 dice que la propietaria no quiere ver el tablero desde
       fuera: no se sincroniza el estado de las habitaciones ni cuáles están ocupadas ahora. No hay "% de
@@ -547,6 +547,16 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
       cobran en el momento.
     - **Anular una deuda** pide `tickets.void` y motivo, y no cambia el alquiler.
     - **Compatibilidad:** tabla nueva `DeudaAlquiler` y rutas nuevas; ninguna respuesta anterior cambia de forma.
+45. **El cajero marca habitaciones limpias, y se puede corregir un error** (`POST /habitaciones/:id/sucia`; cambia la
+    matriz §22 y §20.1). Pedido de la clienta, aprobado por Reizo el 16/12/2026: el encargado de limpieza no usa la
+    otra app. El rango Cajero recibe `cleaning.mark_ready` (una migración se lo da a las bases existentes). Con ese
+    permiso también se pasa de LIBRE a PENDIENTE_LIMPIEZA una habitación que se marcó limpia y estaba sucia, desde el
+    POS o el Dashboard. No pide motivo; la auditoría guarda quién y cuándo. Una ocupada no se puede marcar. El permiso
+    también cubre reportar mantenimiento (decisión 8), aunque el POS no lo ofrece.
+46. **Detalle del cierre de caja** (`GET /turnos/:id/detalle-cierre`, `DetalleCierre`). Al cerrar, el POS muestra lo cobrado y
+    lo devuelto por cada método de pago, las anulaciones y los movimientos manuales. Solo responde por un turno propio
+    y ya cerrado: con la caja abierta revelaría el esperado y rompería el arqueo ciego (RN-34). Va en una ruta aparte
+    para no cambiar la forma de `Turno`, que leen las apps anteriores.
 
 ## Decisiones pendientes que afectan el contrato
 

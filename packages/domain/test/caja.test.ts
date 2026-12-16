@@ -12,6 +12,7 @@ import {
   forzarCierreTurno,
   pagoSinVuelto,
   prepararMovimientoCaja,
+  detallarCierre,
 } from "../src/index.js";
 import { EFECTIVO, YAPE, contexto, en, producto, turnoAbierto, turnoCerrado } from "./fixtures.js";
 
@@ -177,5 +178,45 @@ describe("RF-54 · edición de métodos de pago (decisión 20)", () => {
     expect(() => editarMetodoPago(YAPE, { ...YAPE, afectaCaja: true })).toThrow(
       expect.objectContaining({ codigo: "INVALID_STATE_TRANSITION" }),
     );
+  });
+});
+
+describe("Detalle del cierre (decisión 46 de contracts)", () => {
+  const original = cobro(3000, EFECTIVO.id, 1);
+  const { compensatorio } = anularTicket(
+    {
+      ticket: original,
+      motivo: "error",
+      numero: 2,
+      turno,
+      usuario: { id: "admin-1", permisos: ["tickets.void"] },
+      autorizacion: null,
+    },
+    contexto(en("12:30")),
+  );
+  const tickets: Ticket[] = [{ ...original, estado: "ANULADO" }, compensatorio, cobro(2500, EFECTIVO.id, 3), cobro(1800, YAPE.id, 4)];
+  const movimientos = [movimiento("INGRESO", 1000), movimiento("RETIRO", 400)];
+
+  it("separa lo cobrado y lo devuelto por método, y cuadra con el efectivo esperado", () => {
+    const cerrado = { ...turno, estado: "CERRADO" as const };
+    const r = detallarCierre(cerrado, tickets, movimientos, [EFECTIVO, YAPE]);
+    expect(r).toEqual({
+      turnoId: turno.id,
+      porMetodoPago: [
+        { metodoPagoId: EFECTIVO.id, nombre: EFECTIVO.nombre, afectaCaja: true, cobrado: 5500, devuelto: 3000 },
+        { metodoPagoId: YAPE.id, nombre: YAPE.nombre, afectaCaja: false, cobrado: 1800, devuelto: 0 },
+      ],
+      anulaciones: 1,
+      devuelto: 3000,
+      ingresosManuales: 1000,
+      retirosManuales: 400,
+    });
+    expect(turno.efectivoInicial + 5500 - 3000 + 1000 - 400).toBe(
+      calcularEfectivoEsperado(turno, tickets, movimientos, [EFECTIVO, YAPE]),
+    );
+  });
+
+  it("con la caja abierta no se muestra: revelaría el esperado (RN-34)", () => {
+    expect(() => detallarCierre(turno, tickets, movimientos, [EFECTIVO, YAPE])).toThrow(codigo("INVALID_STATE_TRANSITION"));
   });
 });

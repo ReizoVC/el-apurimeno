@@ -8,6 +8,7 @@ import {
   CotizacionIngresoRespuestaSchema,
   DeudaSchema,
   EstadoImpresoraSchema,
+  HabitacionSchema,
   LoginRespuestaSchema,
   MetodoPagoSchema,
   MovimientoCajaRespuestaSchema,
@@ -19,6 +20,7 @@ import {
   RegistrarVentaRespuestaSchema,
   ReimpresionRespuestaSchema,
   RespuestaErrorSchema,
+  DetalleCierreRespuestaSchema,
   SaludRespuestaSchema,
   SalidaRespuestaSchema,
   TableroSchema,
@@ -176,11 +178,28 @@ export const servidor = {
     llamar("POST", RUTAS.cerrarTurno, TurnoRespuestaSchema, {
       cuerpo: entrada,
     }),
+  /** Solo de un turno propio ya cerrado. */
+  detalleCierre: (id: string) =>
+    llamar("GET", conId(RUTAS.detalleCierre, id), DetalleCierreRespuestaSchema),
   registrarMovimiento: (entrada: MovimientoCajaEntrada, clave: string) =>
     llamar("POST", RUTAS.movimientosCaja, MovimientoCajaRespuestaSchema, {
       cuerpo: entrada,
       claveIdempotencia: clave,
     }),
+
+  // Limpieza
+  marcarLimpia: (habitacionId: string) =>
+    llamar(
+      "POST",
+      conId(RUTAS.marcarHabitacionLista, habitacionId),
+      HabitacionSchema,
+    ),
+  marcarSucia: (habitacionId: string) =>
+    llamar(
+      "POST",
+      conId(RUTAS.marcarHabitacionSucia, habitacionId),
+      HabitacionSchema,
+    ),
 
   // Clientes
   buscarClientes: (q: string) =>

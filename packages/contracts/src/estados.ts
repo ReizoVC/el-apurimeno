@@ -119,10 +119,11 @@ type TablaTransiciones<E extends string> = { readonly [K in E]: readonly E[] };
 
 /**
  * §20.1. OCUPADA → LIBRE solo ocurre al anular el ticket de ingreso (RF-30, escenario 31.5).
+ * LIBRE → PENDIENTE_LIMPIEZA corrige una habitación marcada limpia por error (decisión 45).
  * PENDIENTE_LIMPIEZA → MANTENIMIENTO es el reporte de daño desde limpieza (CU-17).
  */
 export const TRANSICIONES_HABITACION: TablaTransiciones<EstadoHabitacion> = {
-  LIBRE: ["OCUPADA", "MANTENIMIENTO"],
+  LIBRE: ["OCUPADA", "MANTENIMIENTO", "PENDIENTE_LIMPIEZA"],
   OCUPADA: ["PENDIENTE_LIMPIEZA", "LIBRE"],
   PENDIENTE_LIMPIEZA: ["LIBRE", "MANTENIMIENTO"],
   MANTENIMIENTO: ["LIBRE"],

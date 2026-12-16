@@ -14,15 +14,19 @@ import {
   MetodoPagoRespuestaSchema,
   MovimientoHistorialSchema,
   DetalleAlquilerSchema,
+  DeudaSchema,
   FilaHistorialAlquilerSchema,
   MovimientoStockRespuestaSchema,
   PrecioEspecialRespuestaSchema,
   ProductoSchema,
+  EstadisticasSchema,
+  HistorialSchema,
   RUTAS,
   RangoRespuestaSchema,
   ReimpresionRespuestaSchema,
-  ReporteArqueosSchema,
+  RegistroTurnoSchema,
   ReporteOcupacionSchema,
+  ReporteTurnosSchema,
   ReporteVentasSchema,
   ReporteClientesYTiendaSchema,
   ReposicionRespuestaSchema,
@@ -37,6 +41,7 @@ import {
   type AuditoriaConsulta,
   type ClienteEntrada,
   type HistorialAlquileresConsulta,
+  type HistorialConsulta,
   type ConfiguracionGlobal,
   type ConteoStockEntrada,
   type DestinoRespaldo,
@@ -183,6 +188,9 @@ export const servidor = {
     ),
 
   // Vista general
+  deudas: () => llamar("GET", RUTAS.deudas, DeudaSchema.array()),
+  anularDeuda: (id: string, motivo: string) =>
+    llamar("POST", conId(RUTAS.anularDeuda, id), SIN_CUERPO, { motivo }),
   tablero: () => llamar("GET", RUTAS.tablero, TableroSchema),
   turnosAbiertos: () =>
     llamar("GET", RUTAS.turnosAbiertos, TurnoRespuestaSchema.array()),
@@ -203,8 +211,12 @@ export const servidor = {
       `${RUTAS.reporteClientesYTienda}${query(p)}`,
       ReporteClientesYTiendaSchema,
     ),
-  reporteArqueos: (p: PeriodoConsulta) =>
-    llamar("GET", `${RUTAS.reporteArqueos}${query(p)}`, ReporteArqueosSchema),
+  reporteTurnos: (p: PeriodoConsulta) =>
+    llamar("GET", `${RUTAS.reporteTurnos}${query(p)}`, ReporteTurnosSchema),
+  estadisticas: (p: PeriodoConsulta) =>
+    llamar("GET", `${RUTAS.estadisticas}${query(p)}`, EstadisticasSchema),
+  registroTurno: (id: string) =>
+    llamar("GET", conId(RUTAS.registroTurno, id), RegistroTurnoSchema),
   reporteOcupacion: (p: PeriodoConsulta) =>
     llamar(
       "GET",
@@ -223,6 +235,10 @@ export const servidor = {
     llamar("POST", conId(RUTAS.bloquearHabitacion, id), HabitacionSchema, {
       motivo,
     }),
+  marcarHabitacionLimpia: (id: string) =>
+    llamar("POST", conId(RUTAS.marcarHabitacionLista, id), HabitacionSchema),
+  marcarHabitacionSucia: (id: string) =>
+    llamar("POST", conId(RUTAS.marcarHabitacionSucia, id), HabitacionSchema),
   reactivarHabitacion: (id: string) =>
     llamar("POST", conId(RUTAS.reactivarHabitacion, id), HabitacionSchema),
 
@@ -347,6 +363,8 @@ export const servidor = {
       `${RUTAS.historialAlquileres}${query({ ...c })}`,
       FilaHistorialAlquilerSchema.array(),
     ),
+  historial: (c: HistorialConsulta) =>
+    llamar("GET", `${RUTAS.historial}${query({ ...c })}`, HistorialSchema),
   detalleAlquiler: (id: string) =>
     llamar("GET", conId(RUTAS.detalleAlquiler, id), DetalleAlquilerSchema),
   movimientosInventario: (productoId: string | undefined) =>

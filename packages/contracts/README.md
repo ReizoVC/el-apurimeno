@@ -120,7 +120,7 @@ const ticket = resultado.data;
 | `auditoria.ts` | `RegistroAuditoria`, `AccionAuditoria`, `CodigoAutorizacion` | RN-42, RN-46, §23 |
 | `comprobantes.ts` | `TrabajoImpresion`, `CausaFallaImpresora` y sus mensajes, `EstadoImpresora`, `LogoComprobante` | RN-38, RN-39, §20.5, RF-56, RNF-OBS-01 |
 | `configuracion.ts` | `ConfiguracionGlobal` | RN-43, §26 |
-| `espejo.ts` | `ResumenDia`, `ResumenTurno` y sus filas de Postgres, `EstadoEspejo` (estado de la sincronización) | ADR-06, RN-45, RF-60, RF-61 |
+| `espejo.ts` | `ResumenDia`, `DetalleCierre` y sus filas de Postgres, `EstadoEspejo` (estado de la sincronización) | ADR-06, RN-45, RF-60, RF-61 |
 | `respaldo.ts` | Frecuencias y retención de los respaldos, `EstadoRespaldos`, `RespaldarEntrada` | Planos §14.3, RNF-BKP-01, RNF-REC-02 |
 | `api.ts` | `RUTAS`, cuerpos de entrada y respuesta de la API local, `CABECERA_IDEMPOTENCIA`, `RespuestaError`: autenticación, turnos, alquileres, tienda, anulación y reportes | Planos §11, RF-59, §25 |
 
@@ -259,7 +259,7 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - `ResumenDia`: por cada día de Lima, las ventas vigentes (total, por origen y por método de pago con su
       nombre), los cobros del día que hoy están anulados, y la ocupación por habitación de los alquileres que
       ingresaron ese día.
-    - `ResumenTurno`: el arqueo de cada turno **cerrado**, con el nombre del cajero y el comentario de cierre
+    - `DetalleCierre`: el arqueo de cada turno **cerrado**, con el nombre del cajero y el comentario de cierre
       recortado a 200 caracteres. Los turnos abiertos no viajan: su esperado es secreto hasta el cierre (RN-34).
     - **Ocupación es histórica, nunca en vivo.** RN-45 dice que la propietaria no quiere ver el tablero desde
       fuera: no se sincroniza el estado de las habitaciones ni cuáles están ocupadas ahora. No hay "% de
@@ -449,7 +449,8 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Ingreso:** con un cliente vetado, el servidor rechaza con `CLIENT_BANNED` salvo que el ingreso traiga un código
       `INGRESO_CLIENTE_VETADO` de un Administrador. El código se consume con el ticket del ingreso, igual que una
       anulación, y queda `INGRESO_CLIENTE_VETADO_AUTORIZADO` en la auditoría.
-    - **Solo protege si el cliente se identifica:** si da otro nombre o no se identifica, el sistema no lo reconoce.
+    - **Solo protege si el cliente da sus datos reales:** si da otro nombre, el sistema no lo reconoce (identificarse es
+      obligatorio desde la decisión 43).
     - **Compatibilidad:** `veto` vale null si no llega, pero un POS anterior, estricto, rechaza un cliente con el campo
       nuevo: el POS y el servidor se actualizan juntos, como hace la actualización remota.
 36. **Eliminar un cliente** (`DELETE /clientes/:id` con `{ motivo }`, `CLIENTE_ELIMINADO`, `CLIENT_HAS_RENTALS`). Pedido
@@ -527,6 +528,64 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     exigen turno propio, así que un Administrador no puede hacerlo en el POS con su cuenta mientras la caja sea de otra
     persona; la anulación se hace desde la sesión de quien tiene la caja, con un código de autorización (RF-65).
     El POS tampoco deja cerrar sesión con el turno abierto. **Compatibilidad:** sin cambios de esquema; las apps muestran el mensaje del servidor.
+
+43. **El cliente es obligatorio al ingresar** (`POST` del ingreso, `CLIENT_REQUIRED`; cambia CU-04 A1). Decisión de
+    Reizo el 15/12/2026: sin nombre ni DNI, un cliente vetado entraba sin que el sistema avisara. Basta uno de los dos
+    datos. La cotización sigue aceptando `clienteId: null`, porque el precio se ve antes de identificar al cliente. La
+    venta de la tienda no pide cliente. Los alquileres anteriores sin cliente no cambian. **Compatibilidad:** sin
+    cambios de esquema; un POS anterior muestra el mensaje del servidor al cobrar.
+44. **Deudas de habitación: "Paga después"** (`POST /alquileres/sin-cobrar`, `GET /deudas`, `POST /deudas/:id/cobro`,
+    `POST /deudas/:id/anulacion`; cambia el "todo se paga en el momento" de SRS §4.2). Pedido de la clienta el
+    15/12/2026: a veces entra una persona y paga la pareja que llega después. Decisiones de Reizo:
+    - **Cualquier cajero** puede dejar entrar sin cobrar (`rentals.checkin`). Queda auditado quién, a qué cliente y
+      cuánto. Un cliente vetado no puede usarlo, ni con código.
+    - **Si sale y nadie pagó, queda como deuda** a nombre del cliente. La salida exige un motivo (`motivoDeuda`, o el
+      de la salida sin pago si además hay sobretiempo). Cuando vuelve, el POS avisa cuánto debe, sin impedirle entrar.
+    - **El ticket se emite al cobrar**, con lo cotizado al ingresar y en el turno de quien cobra: la venta y el arqueo
+      son del día y la caja en que entró el dinero. Se cobra completa, también después de la salida.
+    - Solo entran la habitación y las horas pagadas al ingresar. Los productos y las horas que se agregan después se
+      cobran en el momento.
+    - **Anular una deuda** pide `tickets.void` y motivo, y no cambia el alquiler.
+    - **Compatibilidad:** tabla nueva `DeudaAlquiler` y rutas nuevas; ninguna respuesta anterior cambia de forma.
+45. **El cajero marca habitaciones limpias, y se puede corregir un error** (`POST /habitaciones/:id/sucia`; cambia la
+    matriz §22 y §20.1). Pedido de la clienta, aprobado por Reizo el 16/12/2026: el encargado de limpieza no usa la
+    otra app. El rango Cajero recibe `cleaning.mark_ready` (una migración se lo da a las bases existentes). Con ese
+    permiso también se pasa de LIBRE a PENDIENTE_LIMPIEZA una habitación que se marcó limpia y estaba sucia, desde el
+    POS o el Dashboard. No pide motivo; la auditoría guarda quién y cuándo. Una ocupada no se puede marcar. El permiso
+    también cubre reportar mantenimiento (decisión 8), aunque el POS no lo ofrece.
+46. **Detalle del cierre de caja** (`GET /turnos/:id/detalle-cierre`, `DetalleCierre`). Al cerrar, el POS muestra lo cobrado y
+    lo devuelto por cada método de pago, las anulaciones y los movimientos manuales. Solo responde por un turno propio
+    y ya cerrado: con la caja abierta revelaría el esperado y rompería el arqueo ciego (RN-34). Va en una ruta aparte
+    para no cambiar la forma de `Turno`, que leen las apps anteriores.
+47. **Turnos en el Dashboard** (`GET /reportes/turnos`, `GET /reportes/turnos/:id`; `reports.view`). Pedido de la clienta,
+    que aprobó el diseño el 16/12/2026: una tarjeta por turno y su registro completo.
+    - Un turno pertenece al **día en que se abrió**, aunque cierre al día siguiente. Los que siguen abiertos desde antes
+      del periodo también salen, para que uno abandonado no se pierda de vista.
+    - **Habitaciones** cuenta los ingresos registrados en el turno, también los de "Paga después". El dinero de una deuda
+      cuenta en el turno que la cobra (decisión 44), así que los dos números pueden no corresponderse.
+    - **Vendido** sigue la regla del reporte de ventas: un cobro anulado deja de contar, aunque se anule en otro turno.
+      Por eso puede bajar después del cierre. El arqueo del turno no cambia.
+    - Con la caja abierta no se envía el cierre (RN-34), pero sí los cobros, que `reports.view` ya permitía ver.
+    - Los nombres de clientes solo salen con `client_pricing.manage` (decisión 32).
+    - **Compatibilidad:** rutas nuevas; las de reportes anteriores siguen igual.
+48. **Un solo historial** (`GET /historial`; `client_pricing.manage`, como la decisión 32). Reemplaza en el Dashboard a
+    "Historial de alquileres". Pedido de la clienta, que aprobó el diseño el 16/12/2026.
+    - Cada alquiler va en el **día en que entró el cliente**, con todo lo que pagó, también lo que pagó después.
+    - Una venta de tienda solo guarda la habitación (RES-02). Se le asigna a **quien la ocupaba en ese momento**. Si el
+      cajero no indicó la habitación, sale suelta, sin cliente.
+    - Por eso los totales son de las estancias y ventas de la lista, y pueden no ser iguales a lo vendido en esos días.
+    - **Anulados** va por la fecha en que se anuló, con el motivo, quién anuló y quién autorizó con un código. Es solo de
+      consulta: no avisa a nadie. Un alquiler anulado sale ahí y no en la lista.
+    - **Compatibilidad:** ruta nueva; `GET /alquileres/historial` sigue igual y la ficha del cliente la usa.
+49. **Estadísticas** (`GET /reportes/estadisticas`; `reports.view`). Reemplaza a Reportes en el Dashboard, que desaparece.
+    Pedido de la clienta, que aprobó el diseño el 16/12/2026.
+    - Cuenta solo **días terminados**: hoy a medias sería siempre el día más bajo. Tampoco cuenta los días anteriores al
+      primer turno registrado. Un día terminado sin ventas sí cuenta, como cero.
+    - Al comparar con un mes que no ha terminado, la pantalla pide los **mismos días** de los dos meses.
+    - El promedio de cada cajero es **por turno** cerrado, para que no salga mejor quien solo trabajó más días. Depende
+      también del horario: es una referencia, no una calificación.
+    - Lo vendido sigue la regla del reporte de ventas (cobros vigentes, por la fecha del cobro).
+    - **Compatibilidad:** ruta nueva; las de reportes anteriores siguen igual.
 
 ## Decisiones pendientes que afectan el contrato
 

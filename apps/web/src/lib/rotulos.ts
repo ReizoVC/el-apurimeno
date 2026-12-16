@@ -62,7 +62,7 @@ export const PERMISO: Record<Permiso, string> = {
   "sales.sell": "Vender en la tienda",
   "store.manual_adjustment": "Ajustar el precio de una venta",
   "inventory.manage": "Gestionar productos e inventario",
-  "cleaning.mark_ready": "Marcar habitaciones como listas",
+  "cleaning.mark_ready": "Marcar habitaciones limpias o sucias",
   "tickets.void": "Anular cobros",
   "tickets.reprint": "Reimprimir comprobantes",
   "reports.view": "Ver reportes",
@@ -125,6 +125,9 @@ export const ACCION: Record<AccionAuditoria, string> = {
   CLIENTE_VETADO: "Cliente vetado",
   CLIENTE_VETO_RETIRADO: "Veto de cliente retirado",
   CLIENTE_ELIMINADO: "Cliente eliminado",
+  DEUDA_REGISTRADA: "Ingreso sin pagar (deuda)",
+  DEUDA_COBRADA: "Deuda cobrada",
+  DEUDA_ANULADA: "Deuda anulada",
   INGRESO_CLIENTE_VETADO_AUTORIZADO:
     "Ingreso de cliente vetado con autorización",
 };

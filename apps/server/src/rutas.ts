@@ -34,10 +34,18 @@ import {
   ReimpresionRespuestaSchema,
   ReporteArqueosSchema,
   ReporteOcupacionSchema,
+  ReporteTurnosSchema,
+  RegistroTurnoSchema,
   ReporteVentasSchema,
   ReporteClientesYTiendaSchema,
   ReposicionEntradaSchema,
   ReposicionRespuestaSchema,
+  AnularDeudaEntradaSchema,
+  CobrarDeudaEntradaSchema,
+  DeudaSchema,
+  RegistrarIngresoSinCobrarEntradaSchema,
+  RegistrarIngresoSinCobrarRespuestaSchema,
+  SalidaEntradaSchema,
   SalidaRespuestaSchema,
   SalidaSinPagoEntradaSchema,
   SalidaStockEntradaSchema,
@@ -46,10 +54,15 @@ import {
   TicketsConsultaSchema,
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
+  DetalleCierreRespuestaSchema,
   ClienteDeAlquilerRespuestaSchema,
   DetalleAlquilerSchema,
   FilaHistorialAlquilerSchema,
   HistorialAlquileresConsultaSchema,
+  EstadisticasConsultaSchema,
+  EstadisticasSchema,
+  HistorialConsultaSchema,
+  HistorialSchema,
 } from "@apurimeno/contracts";
 import { puede } from "@apurimeno/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -69,6 +82,7 @@ import { generarCodigoServicio, type SecretoCodigos } from "./servicios/codigos.
 import { claveIdempotencia } from "./servicios/cobros.js";
 import { reimprimirTicketServicio } from "./servicios/comprobantes.js";
 import { creadorContexto } from "./servicios/contexto.js";
+import { registroTurnoServicio, reporteTurnosServicio } from "./servicios/registro-turnos.js";
 import { reporteArqueosServicio, reporteClientesYTiendaServicio, reporteOcupacionServicio, reporteVentasServicio } from "./servicios/reportes.js";
 import {
   conteoDeStock,
@@ -89,10 +103,14 @@ import {
   cerrarTurnoPropio,
   forzarCierreTurnoServicio,
   listarTurnosAbiertos,
+  detalleCierreServicio,
   registrarMovimientoCajaServicio,
   turnoActualServicio,
 } from "./servicios/turnos.js";
+import { anularDeudaServicio, cobrarDeudaServicio, listarDeudas, registrarIngresoSinCobrarServicio } from "./servicios/deudas.js";
 import { clienteDeAlquilerServicio, detalleAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
+import { estadisticasServicio } from "./servicios/estadisticas.js";
+import { historialServicio } from "./servicios/historial.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
 
@@ -143,6 +161,10 @@ export function registrarRutas(
     TurnoRespuestaSchema.parse(await cerrarTurnoPropio(ctx(request), validar(CerrarTurnoEntradaSchema, request.body), secretoCodigos)),
   );
 
+  app.get(RUTAS.detalleCierre, { config: { operacion: "CONSULTAR_DETALLE_CIERRE" } }, async (request: ConId) =>
+    DetalleCierreRespuestaSchema.parse(await detalleCierreServicio(ctx(request), request.params.id)),
+  );
+
   app.get(RUTAS.turnosAbiertos, { config: { operacion: "FORZAR_CIERRE_TURNO" } }, async (request) =>
     TurnoRespuestaSchema.array().parse(await listarTurnosAbiertos(ctx(request))),
   );
@@ -175,6 +197,32 @@ export function registrarRutas(
     return RegistrarIngresoRespuestaSchema.parse(responderCobro(reply, r));
   });
 
+  // --- Deudas (decisión 44) ---
+
+  app.post(RUTAS.registrarIngresoSinCobrar, { config: { operacion: "REGISTRAR_INGRESO_SIN_COBRAR" } }, async (request, reply) => {
+    const clave = claveIdempotencia(request);
+    const entrada = validar(RegistrarIngresoSinCobrarEntradaSchema, request.body);
+    const r = await registrarIngresoSinCobrarServicio(ctx(request), entrada, clave);
+    return RegistrarIngresoSinCobrarRespuestaSchema.parse(responderCobro(reply, r));
+  });
+
+  app.get(RUTAS.deudas, { config: { operacion: "CONSULTAR_DEUDAS" } }, async (request) =>
+    DeudaSchema.array().parse(await listarDeudas(ctx(request))),
+  );
+
+  app.post(RUTAS.cobrarDeuda, { config: { operacion: "COBRAR_DEUDA" } }, async (request: ConId, reply) => {
+    const clave = claveIdempotencia(request);
+    const entrada = validar(CobrarDeudaEntradaSchema, request.body);
+    const r = await cobrarDeudaServicio(ctx(request), request.params.id, entrada, clave);
+    if (!r.repetido) imprimir(r.resultado.id);
+    return TicketSchema.parse(responderCobro(reply, r));
+  });
+
+  app.post(RUTAS.anularDeuda, { config: { operacion: "ANULAR_DEUDA" } }, async (request: ConId, reply) => {
+    await anularDeudaServicio(ctx(request), request.params.id, validar(AnularDeudaEntradaSchema, request.body).motivo);
+    return reply.status(204).send();
+  });
+
   app.get(RUTAS.cotizarHoraAdicional, { config: { operacion: "COBRAR_HORA_ADICIONAL" } }, async (request: ConId) =>
     CotizacionHoraAdicionalRespuestaSchema.parse(
       await cotizarHoraAdicionalServicio(
@@ -194,13 +242,23 @@ export function registrarRutas(
   });
 
   app.post(RUTAS.registrarSalida, { config: { operacion: "REGISTRAR_SALIDA" } }, async (request: ConId) =>
-    SalidaRespuestaSchema.parse(await registrarSalidaServicio(ctx(request), request.params.id)),
+    SalidaRespuestaSchema.parse(
+      await registrarSalidaServicio(
+        ctx(request),
+        request.params.id,
+        validar(SalidaEntradaSchema, request.body ?? {}).motivoDeuda ?? null,
+      ),
+    ),
   );
 
   app.get(RUTAS.historialAlquileres, { config: { operacion: "CONSULTAR_HISTORIAL_ALQUILERES" } }, async (request) =>
     FilaHistorialAlquilerSchema.array().parse(
       await historialAlquileresServicio(ctx(request), validar(HistorialAlquileresConsultaSchema, request.query)),
     ),
+  );
+
+  app.get(RUTAS.historial, { config: { operacion: "CONSULTAR_HISTORIAL_ALQUILERES" } }, async (request) =>
+    HistorialSchema.parse(await historialServicio(ctx(request), validar(HistorialConsultaSchema, request.query))),
   );
 
   app.get(RUTAS.clienteDeAlquiler, { config: { operacion: "CONSULTAR_CLIENTE_DE_ALQUILER" } }, async (request: ConId) =>
@@ -328,6 +386,18 @@ export function registrarRutas(
 
   app.get(RUTAS.reporteOcupacion, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
     ReporteOcupacionSchema.parse(await reporteOcupacionServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.estadisticas, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
+    EstadisticasSchema.parse(await estadisticasServicio(ctx(request), validar(EstadisticasConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.reporteTurnos, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
+    ReporteTurnosSchema.parse(await reporteTurnosServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.registroTurno, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request: ConId) =>
+    RegistroTurnoSchema.parse(await registroTurnoServicio(ctx(request), request.params.id)),
   );
 
   app.get(RUTAS.reporteClientesYTienda, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>

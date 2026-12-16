@@ -1,6 +1,6 @@
 import { ClienteSchema, ProductoSchema, RUTAS, RegistrarIngresoRespuestaSchema, ReporteClientesYTiendaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -22,16 +22,19 @@ async function reporte(token: string) {
   return ReporteClientesYTiendaSchema.parse(r.json());
 }
 
+/** `clienteId: null` deja el alquiler como los anteriores a la decisión 43, que no exigían cliente. */
 async function ingreso(habitacionId: string, clienteId: string | null, monto: number, clave: string) {
   const r = await e.llamar(
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId, clienteId, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(monto)] },
+    { habitacionId, clienteId: clienteId ?? ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(monto)] },
     clave,
   );
   expect(r.statusCode).toBe(201);
-  return RegistrarIngresoRespuestaSchema.parse(r.json());
+  const registrado = RegistrarIngresoRespuestaSchema.parse(r.json());
+  if (clienteId === null) await e.prisma.alquiler.update({ where: { id: registrado.alquiler.id }, data: { clienteId: null } });
+  return registrado;
 }
 
 async function producto(nombre: string, codigoBarras: string, costo: number | null) {

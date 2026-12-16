@@ -103,6 +103,7 @@ export async function reiniciarCapacitacion(prisma: PrismaClient): Promise<Resul
     contar("LineaTicket", await tx.lineaTicket.deleteMany());
     contar("MovimientoInventario", await tx.movimientoInventario.deleteMany());
     contar("CodigoAutorizacion", await tx.codigoAutorizacion.deleteMany());
+    contar("DeudaAlquiler", await tx.deudaAlquiler.deleteMany());
     contar("HoraAdicional", await tx.horaAdicional.deleteMany());
     // Los compensatorios apuntan al ticket que anulan: primero ellos.
     contar("Ticket", await tx.ticket.deleteMany({ where: { ticketOriginalId: { not: null } } }));

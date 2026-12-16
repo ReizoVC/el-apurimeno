@@ -8,6 +8,7 @@ import {
   type Id,
   type MetodoPago,
   type MovimientoCaja,
+  type DetalleCierre,
   type Ticket,
   type TipoMovimientoCaja,
   type Turno,
@@ -60,6 +61,51 @@ export function calcularEfectivoEsperado(
     esperado += movimiento.tipo === "INGRESO" ? movimiento.monto : -movimiento.monto;
   }
   return esperado;
+}
+
+/**
+ * Detalle del cierre (decisión 46 de contracts). Solo de un turno cerrado: antes revelaría el esperado (RN-34).
+ * Un cobro anulado sigue en `cobrado`, y su compensatorio suma en `devuelto` del turno que devolvió el dinero.
+ */
+export function detallarCierre(
+  turno: Pick<Turno, "id" | "estado">,
+  tickets: readonly Ticket[],
+  movimientos: readonly MovimientoCaja[],
+  metodosPago: readonly MetodoPago[],
+): DetalleCierre {
+  if (turno.estado !== "CERRADO") {
+    throw new ErrorNegocio("INVALID_STATE_TRANSITION", "El detalle se ve al cerrar la caja.");
+  }
+  const totales = new Map<Id, { cobrado: Centimos; devuelto: Centimos }>();
+  for (const ticket of tickets) {
+    if (ticket.turnoId !== turno.id) throw new RangeError(`El ticket ${ticket.id} es de otro turno.`);
+    for (const pago of ticket.pagos) {
+      const metodo = totales.get(pago.metodoPagoId) ?? { cobrado: 0, devuelto: 0 };
+      if (ticket.tipo === "COMPENSATORIO") metodo.devuelto -= pago.monto;
+      else metodo.cobrado += pago.monto;
+      totales.set(pago.metodoPagoId, metodo);
+    }
+  }
+  const conocidos = new Set(metodosPago.map((m) => m.id));
+  for (const id of totales.keys()) {
+    if (!conocidos.has(id)) throw new RangeError(`Método de pago desconocido: ${id}`);
+  }
+  const sumar = (tipo: TipoMovimientoCaja) =>
+    movimientos.reduce((suma, m) => {
+      if (m.turnoId !== turno.id) throw new RangeError(`El movimiento ${m.id} es de otro turno.`);
+      return m.tipo === tipo ? suma + m.monto : suma;
+    }, 0);
+  return {
+    turnoId: turno.id,
+    porMetodoPago: metodosPago.flatMap((m) => {
+      const total = totales.get(m.id);
+      return total === undefined ? [] : [{ metodoPagoId: m.id, nombre: m.nombre, afectaCaja: m.afectaCaja, ...total }];
+    }),
+    anulaciones: tickets.filter((t) => t.tipo === "COMPENSATORIO").length,
+    devuelto: [...totales.values()].reduce((suma, t) => suma + t.devuelto, 0),
+    ingresosManuales: sumar("INGRESO"),
+    retirosManuales: sumar("RETIRO"),
+  };
 }
 
 function comentarioOpcional(comentario: string | null | undefined): string | null {

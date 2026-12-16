@@ -63,6 +63,12 @@ Mismo patrón que `apps/cleaning`:
   Caja y avisa "Cierre la caja antes de salir." (pedido de Reizo, 15/12/2026). Si el cajero no puede cerrarla, un
   Administrador fuerza el cierre desde el Dashboard. Si la sesión vence sola a las 12 h, el turno sigue abierto: lo
   retoma la misma persona al volver a entrar, y nadie más puede abrir otro (decisión 42 de contracts).
+- **Cerrar la caja cierra la sesión** (pedido de Reizo, 15/12/2026): al cerrar el turno se ve el resultado del arqueo
+  y el único botón es "Salir". La sesión guardada se borra al momento, así que cerrar la ventana también sale.
+- **"Paga después"** (decisión 44 de contracts): el ingreso se registra sin cobrar, la habitación muestra "Debe S/ X" en
+  el tablero y se cobra desde su panel o desde la pestaña Deudas, que también lista a quienes ya salieron debiendo. Al
+  elegir en un ingreso a un cliente que debe, se avisa y se puede cobrar ahí mismo.
+- **Cliente obligatorio al ingresar** (decisión 43 de contracts): sin DNI ni nombre, "Cobrar" queda apagado.
 - **Turno cerrado por un Administrador (CU-20):** el POS lo nota en la siguiente recarga (15 s) y vuelve a
   pedir la apertura.
 - **Ventana:** 1280×800, mínimo 1024×700.

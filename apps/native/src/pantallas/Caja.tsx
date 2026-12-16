@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   MovimientoCaja,
+  DetalleCierre,
   TipoMovimientoCaja,
   Turno,
 } from "@apurimeno/contracts";
@@ -83,10 +84,8 @@ export function AbrirTurno({
 
 interface Props {
   turno: Turno;
-  /** El turno se acaba de cerrar y se muestra el resultado. */
-  onCierre: () => void;
-  /** El cajero ya vio el resultado: se vuelve a la apertura. */
-  onCerrado: () => void;
+  /** El turno quedó cerrado: se muestra el resultado y se sale. */
+  onCerrado: (turno: Turno) => void;
 }
 
 /**
@@ -94,12 +93,8 @@ interface Props {
  * RN-34): el cajero ingresa lo contado sin ver el esperado; el esperado y la diferencia se muestran recién
  * con el turno ya cerrado.
  */
-export function Caja({ turno, onCierre, onCerrado }: Props) {
+export function Caja({ turno, onCerrado }: Props) {
   const [movimientos, setMovimientos] = useState<MovimientoCaja[]>([]);
-  const [cerrado, setCerrado] = useState<Turno | null>(null);
-
-  if (cerrado !== null)
-    return <ResultadoCierre turno={cerrado} onContinuar={onCerrado} />;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -135,12 +130,7 @@ export function Caja({ turno, onCierre, onCerrado }: Props) {
           )}
         </CardContent>
       </Card>
-      <CerrarTurno
-        onCerrado={(t) => {
-          setCerrado(t);
-          onCierre();
-        }}
-      />
+      <CerrarTurno onCerrado={onCerrado} />
     </div>
   );
 }
@@ -334,44 +324,157 @@ function CerrarTurno({ onCerrado }: { onCerrado: (turno: Turno) => void }) {
   );
 }
 
-function ResultadoCierre({
+/** Una línea del cierre: concepto a la izquierda y monto a la derecha. */
+function Fila({
+  etiqueta,
+  valor,
+  fuerte = false,
+}: {
+  etiqueta: string;
+  valor: string;
+  fuerte?: boolean;
+}) {
+  return (
+    <div className={`flex justify-between ${fuerte ? "font-semibold" : ""}`}>
+      <span>{etiqueta}</span>
+      <span className="tabular-nums">{valor}</span>
+    </div>
+  );
+}
+
+/**
+ * Resultado del arqueo, con el detalle de la caja (decisión 46 de contracts). La sesión ya terminó: lo único que queda
+ * es salir. Si el detalle no carga, el resultado del arqueo se muestra igual.
+ */
+export function ResultadoCierre({
   turno,
-  onContinuar,
+  onSalir,
 }: {
   turno: Turno;
-  onContinuar: () => void;
+  onSalir: () => void;
 }) {
-  const filas: [string, string][] = [
-    ["Efectivo inicial", soles(turno.efectivoInicial)],
-    ["Efectivo esperado", soles(turno.efectivoEsperado ?? 0)],
-    ["Efectivo contado", soles(turno.efectivoContado ?? 0)],
-    ["Diferencia", soles(turno.diferencia ?? 0)],
-  ];
+  const [detalle, setDetalle] = useState<DetalleCierre | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    servidor.detalleCierre(turno.id).then(
+      (r) => vigente && setDetalle(r),
+      (e: unknown) => vigente && setError(mensajeDe(e)),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [turno.id]);
+
+  const diferencia = turno.diferencia ?? 0;
+  const enCaja = detalle?.porMetodoPago.filter((m) => m.afectaCaja) ?? [];
+  const otros = detalle?.porMetodoPago.filter((m) => !m.afectaCaja) ?? [];
+
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
-        <CardTitle>Turno cerrado</CardTitle>
+        <CardTitle>Caja cerrada</CardTitle>
         <CardDescription>
+          {fechaHoraCorta(turno.abiertoEn)}
           {turno.cerradoEn !== null
-            ? `Cerrado ${fechaHoraCorta(turno.cerradoEn)}`
+            ? ` a ${fechaHoraCorta(turno.cerradoEn)}`
             : ""}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 text-sm">
-        {filas.map(([etiqueta, valor]) => (
-          <div key={etiqueta} className="flex justify-between">
-            <span>{etiqueta}</span>
-            <span
-              className={
-                etiqueta === "Diferencia" && turno.diferencia !== 0
-                  ? "font-semibold text-destructive"
-                  : "font-medium"
-              }
-            >
-              {valor}
-            </span>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        <p
+          className={`rounded-md border-2 p-3 text-center text-xl font-bold ${
+            diferencia === 0
+              ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+              : "border-red-700 bg-red-50 text-red-800"
+          }`}
+        >
+          {diferencia === 0
+            ? "Caja cuadrada"
+            : diferencia < 0
+              ? `Faltan ${soles(-diferencia)}`
+              : `Sobran ${soles(diferencia)}`}
+        </p>
+
+        <section className="flex flex-col gap-1" aria-label="Efectivo">
+          <h3 className="font-semibold">Efectivo</h3>
+          <Fila
+            etiqueta="Con lo que empezó"
+            valor={soles(turno.efectivoInicial)}
+          />
+          {enCaja.map((m) => (
+            <Fila
+              key={m.metodoPagoId}
+              etiqueta={`Cobrado en ${m.nombre.toLowerCase()}`}
+              valor={soles(m.cobrado)}
+            />
+          ))}
+          {enCaja
+            .filter((m) => m.devuelto > 0)
+            .map((m) => (
+              <Fila
+                key={m.metodoPagoId}
+                etiqueta={`Devuelto en ${m.nombre.toLowerCase()}`}
+                valor={soles(-m.devuelto)}
+              />
+            ))}
+          {detalle !== null && detalle.ingresosManuales > 0 && (
+            <Fila
+              etiqueta="Ingresos manuales"
+              valor={soles(detalle.ingresosManuales)}
+            />
+          )}
+          {detalle !== null && detalle.retirosManuales > 0 && (
+            <Fila etiqueta="Retiros" valor={soles(-detalle.retirosManuales)} />
+          )}
+          <div className="mt-1 flex flex-col gap-1 border-t pt-2">
+            <Fila
+              fuerte
+              etiqueta="Debería haber"
+              valor={soles(turno.efectivoEsperado ?? 0)}
+            />
+            <Fila
+              fuerte
+              etiqueta="Dinero contado"
+              valor={soles(turno.efectivoContado ?? 0)}
+            />
           </div>
-        ))}
+        </section>
+
+        {otros.length > 0 && (
+          <section className="flex flex-col gap-1" aria-label="Otros pagos">
+            <h3 className="font-semibold">Otros pagos (no están en la caja)</h3>
+            {otros.map((m) => (
+              <div key={m.metodoPagoId} className="flex flex-col gap-1">
+                <Fila
+                  etiqueta={`Cobrado por ${m.nombre}`}
+                  valor={soles(m.cobrado)}
+                />
+                {m.devuelto > 0 && (
+                  <Fila
+                    etiqueta={`Devuelto por ${m.nombre}`}
+                    valor={soles(-m.devuelto)}
+                  />
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {detalle !== null && (
+          <section className="flex flex-col gap-1" aria-label="Anulaciones">
+            <h3 className="font-semibold">Anulaciones</h3>
+            <Fila
+              etiqueta="Cobros anulados"
+              valor={String(detalle.anulaciones)}
+            />
+            <Fila etiqueta="Total devuelto" valor={soles(detalle.devuelto)} />
+          </section>
+        )}
+        {error !== null && (
+          <Aviso tipo="error">No se pudo cargar el detalle: {error}</Aviso>
+        )}
         {turno.comentarioCierre !== null && (
           <p className="text-muted-foreground">
             Comentario: {turno.comentarioCierre}
@@ -379,8 +482,8 @@ function ResultadoCierre({
         )}
       </CardContent>
       <CardFooter>
-        <Button className="w-full" onClick={onContinuar}>
-          Continuar
+        <Button className="w-full" onClick={onSalir}>
+          Salir
         </Button>
       </CardFooter>
     </Card>

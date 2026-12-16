@@ -43,9 +43,9 @@ function useBusqueda(texto: string): Cliente[] {
 }
 
 /**
- * Cliente del ingreso (CU-04 paso 3, CU-09), opcional. DNI y nombre buscan mientras se escriben y la lista deja elegir
+ * Cliente del ingreso (CU-04 paso 3, CU-09), obligatorio con uno de los dos datos (decisión 43). DNI y nombre buscan mientras se escriben y la lista deja elegir
  * a cualquiera; un DNI igual al de un cliente lo elige solo. Si no se elige a nadie, lo escrito se registra al cobrar,
- * con los dos datos. Sin cliente se cobra el precio de lista (RN-14).
+ * con los dos datos, y paga el precio de lista (RN-14).
  */
 export function SelectorCliente({ cliente, onCambio, onBorrador }: Props) {
   const [documento, setDocumento] = useState("");

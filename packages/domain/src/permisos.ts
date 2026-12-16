@@ -21,6 +21,8 @@ export function permisosEfectivos(usuario: Usuario, rangos: readonly Rango[]): P
 export const PERMISO_POR_OPERACION = {
   ABRIR_TURNO: "shifts.open",
   CERRAR_TURNO: "shifts.close",
+  /** Detalle del cierre del turno propio (decisión 46). */
+  CONSULTAR_DETALLE_CIERRE: "shifts.close",
   FORZAR_CIERRE_TURNO: "shifts.force_close",
   REGISTRAR_MOVIMIENTO_CAJA: "shifts.cash_movement",
   CONSULTAR_TABLERO: "pos.access",
@@ -37,6 +39,14 @@ export const PERMISO_POR_OPERACION = {
   BUSCAR_CLIENTE: "rentals.checkin",
   /** El cajero registra al cliente nuevo al tomar sus datos en el ingreso (CU-04 paso 3); el Administrador, en CU-08. */
   REGISTRAR_CLIENTE: "rentals.checkin",
+  /**
+   * Deudas (decisión 44): cualquier cajero que registra ingresos puede dejar entrar sin cobrar, ver quién debe y
+   * cobrarlo. Darla por perdida es como anular un cobro.
+   */
+  REGISTRAR_INGRESO_SIN_COBRAR: "rentals.checkin",
+  CONSULTAR_DEUDAS: "rentals.checkin",
+  COBRAR_DEUDA: "rentals.checkin",
+  ANULAR_DEUDA: "tickets.void",
   COBRAR_HORA_ADICIONAL: "rentals.extra_hour",
   REGISTRAR_SALIDA: "rentals.checkout",
   REGISTRAR_SALIDA_SIN_PAGO: "rentals.checkout",
@@ -56,6 +66,7 @@ export const PERMISO_POR_OPERACION = {
   BLOQUEAR_O_REACTIVAR_HABITACION: "rooms.maintenance",
   VER_PENDIENTES_LIMPIEZA: "cleaning.access",
   MARCAR_HABITACION_LISTA: "cleaning.mark_ready",
+  MARCAR_HABITACION_SUCIA: "cleaning.mark_ready",
   REPORTAR_MANTENIMIENTO: "cleaning.mark_ready",
   ANULAR_TICKET: "tickets.void",
   /** Vía del Cajero (RN-46): entra desde el POS y `anularTicket` le exige un código de autorización válido. */

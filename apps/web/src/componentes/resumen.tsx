@@ -86,18 +86,19 @@ export function BarraPartes({
 
 /**
  * Barras verticales por día o por semana. `anterior` (opcional) va como barra gris al lado, para comparar con el
- * periodo pasado. La barra marcada es la de hoy o la semana en curso.
+ * periodo pasado. La barra marcada es la de hoy o la semana en curso; sin marcada, todas van iguales. `monto` null: no
+ * hay dato para esa columna.
  */
 export function Barras({
   columnas,
   marcada,
 }: {
-  columnas: { rotulo: string; monto: number; anterior?: number }[];
+  columnas: { rotulo: string; monto: number | null; anterior?: number }[];
   marcada?: number;
 }) {
   const maximo = Math.max(
     1,
-    ...columnas.flatMap((c) => [c.monto, c.anterior ?? 0]),
+    ...columnas.flatMap((c) => [c.monto ?? 0, c.anterior ?? 0]),
   );
   const altura = (monto: number) => `${Math.round((monto / maximo) * 100)}%`;
   return (
@@ -108,19 +109,19 @@ export function Barras({
           className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
         >
           <span className="text-xs text-muted-foreground">
-            {soles(c.monto)}
+            {c.monto === null ? "—" : soles(c.monto)}
           </span>
           <div className="flex h-28 w-full items-end justify-center gap-1">
             {c.anterior !== undefined && (
               <div
-                className="w-1/3 rounded-t bg-zinc-200"
+                className={`w-1/3 rounded-t ${marcada === undefined ? "bg-zinc-400" : "bg-zinc-200"}`}
                 style={{ height: altura(c.anterior) }}
                 title={`Antes: ${soles(c.anterior)}`}
               />
             )}
             <div
-              className={`rounded-t ${c.anterior !== undefined ? "w-1/3" : "w-2/3"} ${i === marcada ? "bg-sky-600" : "bg-sky-300"}`}
-              style={{ height: altura(c.monto) }}
+              className={`rounded-t ${c.anterior !== undefined ? "w-1/3" : "w-2/3"} ${marcada === undefined || i === marcada ? "bg-sky-600" : "bg-sky-300"}`}
+              style={{ height: altura(c.monto ?? 0) }}
             />
           </div>
           <span className="truncate text-xs text-muted-foreground">

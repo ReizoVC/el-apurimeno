@@ -1,6 +1,6 @@
 import { AnularTicketRespuestaSchema, RUTAS, RegistrarHoraAdicionalRespuestaSchema, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, yape, type Entorno } from "./entorno.js";
 
 // Decisión 39 de contracts: precio libre en las horas adicionales y varias horas de una vez.
 let e: Entorno;
@@ -21,7 +21,7 @@ const ingreso = (cuerpo: Record<string, unknown>, clave = "clave-ingreso-1") =>
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)], ...cuerpo },
+    { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)], ...cuerpo },
     clave,
   );
 

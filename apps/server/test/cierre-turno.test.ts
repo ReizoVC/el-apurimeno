@@ -1,6 +1,6 @@
-import { GenerarCodigoAutorizacionRespuestaSchema, RUTAS, TurnoSchema } from "@apurimeno/contracts";
+import { GenerarCodigoAutorizacionRespuestaSchema, RUTAS, DetalleCierreSchema, TurnoActualRespuestaSchema, TurnoSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { prepararEntorno, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 // Decisión 25: el aviso "no coincide" del arqueo ciego (RN-34) no debe servir para adivinar el esperado probando
 // montos. Cada intento queda en la auditoría con lo contado y, tras 3 rechazos, cada intento consume un código.
@@ -137,5 +137,34 @@ describe("Generar códigos para cada operación", () => {
 
   it("el cajero no genera códigos", async () => {
     expect((await e.llamar("POST", RUTAS.generarCodigoAutorizacion, cajero, { operacion: "REINTENTAR_CIERRE_TURNO" })).statusCode).toBe(403);
+  });
+});
+
+describe("Detalle del cierre (decisión 46)", () => {
+  it("solo del turno propio y después de cerrar: con la caja abierta no revela el esperado", async () => {
+    const ingreso = await e.llamar(
+      "POST",
+      RUTAS.registrarIngreso,
+      cajero,
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      "clave-resumen-1",
+    );
+    expect(ingreso.statusCode).toBe(201);
+    const { turno } = TurnoActualRespuestaSchema.parse((await e.llamar("GET", RUTAS.turnoActual, cajero)).json());
+    const url = ruta(RUTAS.detalleCierre, turno?.id ?? "");
+
+    const abierto = await e.llamar("GET", url, cajero);
+    expect(abierto.statusCode).toBe(422);
+    expect(abierto.body).not.toContain("4000");
+
+    expect((await cerrar(14000)).statusCode).toBe(200);
+    const r = await e.llamar("GET", url, cajero);
+    expect(r.statusCode).toBe(200);
+    expect(DetalleCierreSchema.parse(r.json())).toMatchObject({
+      porMetodoPago: [{ afectaCaja: true, cobrado: 4000, devuelto: 0 }],
+      anulaciones: 0,
+      devuelto: 0,
+    });
+    expect((await e.llamar("GET", url, admin)).statusCode).toBe(404);
   });
 });

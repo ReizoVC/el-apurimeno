@@ -1,6 +1,6 @@
 import { HabitacionSchema, RUTAS, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, ruta, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -25,7 +25,7 @@ describe("Limpieza (CU-15 a CU-17) · lo que consume apps/cleaning", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-limpieza-1",
     );
     const { alquiler } = RegistrarIngresoRespuestaSchema.parse(ingreso.json());
@@ -87,10 +87,14 @@ describe("Limpieza (CU-15 a CU-17) · lo que consume apps/cleaning", () => {
     expect(await e.prisma.registroAuditoria.count({ where: { accion: "HABITACION_ESTADO_CAMBIADO" } })).toBe(1);
   });
 
-  it("el Cajero no usa las rutas de limpieza; Limpieza no ve el tablero completo ni administra (§22)", async () => {
+  it("el Cajero marca limpia o sucia desde el POS, pero no ve la lista de la app de limpieza (decisión 45); Limpieza no ve el tablero completo ni administra (§22)", async () => {
     await pendiente("hab-205");
     expect((await e.llamar("GET", RUTAS.habitacionesPendientesLimpieza, cajero)).statusCode).toBe(403);
-    expect((await e.llamar("POST", ruta(RUTAS.marcarHabitacionLista, "hab-205"), cajero)).statusCode).toBe(403);
+    expect((await e.llamar("POST", ruta(RUTAS.marcarHabitacionLista, "hab-205"), cajero)).statusCode).toBe(200);
+    const sucia = await e.llamar("POST", ruta(RUTAS.marcarHabitacionSucia, "hab-205"), cajero);
+    expect(HabitacionSchema.parse(sucia.json()).estado).toBe("PENDIENTE_LIMPIEZA");
+    expect((await e.llamar("POST", ruta(RUTAS.marcarHabitacionSucia, "hab-205"), cajero)).statusCode).toBe(422);
+    expect(await e.prisma.registroAuditoria.count({ where: { accion: "HABITACION_ESTADO_CAMBIADO", usuarioId: "usuario-cajero" } })).toBe(2);
     expect((await e.llamar("GET", RUTAS.habitaciones, limpieza)).statusCode).toBe(403);
     expect((await e.llamar("POST", ruta(RUTAS.reactivarHabitacion, "hab-205"), limpieza)).statusCode).toBe(403);
   });
@@ -114,7 +118,7 @@ describe("Administración de habitaciones (CU-13, CU-14)", () => {
       "POST",
       RUTAS.registrarIngreso,
       cajero,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000)] },
       "clave-precio-1",
     );
     const { alquiler } = RegistrarIngresoRespuestaSchema.parse(ingreso.json());

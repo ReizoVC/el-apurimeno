@@ -1,6 +1,6 @@
 import { RUTAS, RegistrarIngresoRespuestaSchema } from "@apurimeno/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { efectivo, prepararEntorno, type Entorno } from "./entorno.js";
+import { ID_CLIENTE, efectivo, prepararEntorno, type Entorno } from "./entorno.js";
 
 let e: Entorno;
 let cajero: string;
@@ -21,7 +21,7 @@ const ingreso = (cuerpo: object, clave = "clave-ingreso-1") =>
     "POST",
     RUTAS.registrarIngreso,
     cajero,
-    { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, ...cuerpo },
+    { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, ...cuerpo },
     clave,
   );
 const conAgua = (milesimas = 2000) => ({ items: [{ productoId: "p-agua", cantidadMilesimas: milesimas }], confirmarSinStock: false });
@@ -79,7 +79,7 @@ describe("Ingreso con productos (decisión 37)", () => {
       "POST",
       RUTAS.registrarIngreso,
       admin,
-      { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: { montoAjustado: 4500, motivo: "Temporada" }, pagos: [efectivo(4800)], productos: conAgua() },
+      { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: { montoAjustado: 4500, motivo: "Temporada" }, pagos: [efectivo(4800)], productos: conAgua() },
       "clave-ingreso-3",
     );
     const { ticket, venta } = RegistrarIngresoRespuestaSchema.parse(r.json());

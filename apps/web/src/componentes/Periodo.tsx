@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@apurimeno/ui/components/button";
 import { Input } from "@apurimeno/ui/components/input";
-import { diaLima, sumarDias } from "@apurimeno/formato";
+import { diaLargo, diaLima, sumarDias } from "@apurimeno/formato";
 import { Campo } from "./comunes";
 
 export interface Dias {
@@ -16,7 +16,18 @@ export function hoyLima(): string {
   return diaLima(new Date());
 }
 
-function atajos(): { etiqueta: string; dias: Dias }[] {
+/** "del 9 al 15 de diciembre". */
+export function rangoDeDias({ desde, hasta }: Dias): string {
+  const largo = (dia: string) => diaLargo(dia).split(" ").slice(1).join(" ");
+  if (desde === hasta) return diaLargo(desde);
+  const inicio =
+    desde.slice(0, 7) === hasta.slice(0, 7)
+      ? String(Number(desde.slice(8)))
+      : largo(desde);
+  return `del ${inicio} al ${largo(hasta)}`;
+}
+
+export function atajos(): { etiqueta: string; dias: Dias }[] {
   const hoy = hoyLima();
   return [
     { etiqueta: "Hoy", dias: { desde: hoy, hasta: hoy } },
@@ -37,7 +48,7 @@ function atajos(): { etiqueta: string; dias: Dias }[] {
 
 /**
  * Periodo en días de Lima, ambos incluidos. Se aplica al pulsar "Consultar" (o un atajo), no con cada
- * tecla, para no pedir reportes a medio escribir.
+ * tecla, para no consultar a medio escribir.
  */
 export function SelectorPeriodo({
   valor,
@@ -84,6 +95,42 @@ export function SelectorPeriodo({
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Dos fechas y "Ver", para las pantallas que ya tienen sus propios atajos. */
+export function ElegirFechas({
+  valor,
+  onCambio,
+}: {
+  valor: Dias;
+  onCambio: (dias: Dias) => void;
+}) {
+  const [desde, setDesde] = useState(valor.desde);
+  const [hasta, setHasta] = useState(valor.hasta);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Campo etiqueta="Desde">
+        <Input
+          type="date"
+          value={desde}
+          onChange={(e) => setDesde(e.target.value)}
+        />
+      </Campo>
+      <Campo etiqueta="Hasta">
+        <Input
+          type="date"
+          value={hasta}
+          onChange={(e) => setHasta(e.target.value)}
+        />
+      </Campo>
+      <Button
+        disabled={desde === "" || hasta === "" || desde > hasta}
+        onClick={() => onCambio({ desde, hasta })}
+      >
+        Ver
+      </Button>
     </div>
   );
 }

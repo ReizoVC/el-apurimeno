@@ -6,7 +6,9 @@ import {
   ClienteSchema,
   CotizacionHoraAdicionalRespuestaSchema,
   CotizacionIngresoRespuestaSchema,
+  DeudaSchema,
   EstadoImpresoraSchema,
+  HabitacionSchema,
   LoginRespuestaSchema,
   MetodoPagoSchema,
   MovimientoCajaRespuestaSchema,
@@ -14,21 +16,26 @@ import {
   RUTAS,
   RegistrarHoraAdicionalRespuestaSchema,
   RegistrarIngresoRespuestaSchema,
+  RegistrarIngresoSinCobrarRespuestaSchema,
   RegistrarVentaRespuestaSchema,
   ReimpresionRespuestaSchema,
   RespuestaErrorSchema,
+  DetalleCierreRespuestaSchema,
   SaludRespuestaSchema,
   SalidaRespuestaSchema,
   TableroSchema,
+  TicketSchema,
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
   type AnularTicketEntrada,
   type CerrarTurnoEntrada,
   type ClienteEntrada,
+  type CobrarDeudaEntrada,
   type CotizarIngresoEntrada,
   type MovimientoCajaEntrada,
   type RegistrarHoraAdicionalEntrada,
   type RegistrarIngresoEntrada,
+  type RegistrarIngresoSinCobrarEntrada,
   type RegistrarVentaEntrada,
 } from "@apurimeno/contracts";
 import {
@@ -171,11 +178,28 @@ export const servidor = {
     llamar("POST", RUTAS.cerrarTurno, TurnoRespuestaSchema, {
       cuerpo: entrada,
     }),
+  /** Solo de un turno propio ya cerrado. */
+  detalleCierre: (id: string) =>
+    llamar("GET", conId(RUTAS.detalleCierre, id), DetalleCierreRespuestaSchema),
   registrarMovimiento: (entrada: MovimientoCajaEntrada, clave: string) =>
     llamar("POST", RUTAS.movimientosCaja, MovimientoCajaRespuestaSchema, {
       cuerpo: entrada,
       claveIdempotencia: clave,
     }),
+
+  // Limpieza
+  marcarLimpia: (habitacionId: string) =>
+    llamar(
+      "POST",
+      conId(RUTAS.marcarHabitacionLista, habitacionId),
+      HabitacionSchema,
+    ),
+  marcarSucia: (habitacionId: string) =>
+    llamar(
+      "POST",
+      conId(RUTAS.marcarHabitacionSucia, habitacionId),
+      HabitacionSchema,
+    ),
 
   // Clientes
   buscarClientes: (q: string) =>
@@ -194,6 +218,22 @@ export const servidor = {
     }),
   registrarIngreso: (entrada: RegistrarIngresoEntrada, clave: string) =>
     llamar("POST", RUTAS.registrarIngreso, RegistrarIngresoRespuestaSchema, {
+      cuerpo: entrada,
+      claveIdempotencia: clave,
+    }),
+  registrarIngresoSinCobrar: (
+    entrada: RegistrarIngresoSinCobrarEntrada,
+    clave: string,
+  ) =>
+    llamar(
+      "POST",
+      RUTAS.registrarIngresoSinCobrar,
+      RegistrarIngresoSinCobrarRespuestaSchema,
+      { cuerpo: entrada, claveIdempotencia: clave },
+    ),
+  deudas: () => llamar("GET", RUTAS.deudas, DeudaSchema.array()),
+  cobrarDeuda: (id: string, entrada: CobrarDeudaEntrada, clave: string) =>
+    llamar("POST", conId(RUTAS.cobrarDeuda, id), TicketSchema, {
       cuerpo: entrada,
       claveIdempotencia: clave,
     }),
@@ -223,12 +263,12 @@ export const servidor = {
       conId(RUTAS.clienteDeAlquiler, alquilerId),
       ClienteDeAlquilerRespuestaSchema,
     ),
-  registrarSalida: (alquilerId: string) =>
+  registrarSalida: (alquilerId: string, motivoDeuda: string | null) =>
     llamar(
       "POST",
       conId(RUTAS.registrarSalida, alquilerId),
       SalidaRespuestaSchema,
-      { cuerpo: {} },
+      { cuerpo: { motivoDeuda } },
     ),
   registrarSalidaSinPago: (alquilerId: string, motivo: string) =>
     llamar(

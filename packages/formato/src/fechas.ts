@@ -122,3 +122,43 @@ export function hace(valor: Date | string, ahora: Date = new Date()): string {
   if (horas < 48) return `hace ${horas} h${minutos % 60 === 0 ? "" : ` ${minutos % 60} min`}`;
   return `hace ${Math.floor(horas / 24)} días`;
 }
+
+const DIA_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-12-15" → "martes 15 de diciembre". */
+export function diaLargo(dia: Dia): string {
+  validarDia(dia);
+  const fecha = new Date(`${dia}T12:00:00.000Z`);
+  return `${DIA_LARGO[fecha.getUTCDay()]} ${fecha.getUTCDate()} de ${MES_LARGO[fecha.getUTCMonth()]}`;
+}
+
+/** "2026-12-15" o "2026-12" → "diciembre". */
+export function nombreMes(diaOMes: string): string {
+  const nombre = MES_LARGO[Number(diaOMes.slice(5, 7)) - 1];
+  if (nombre === undefined) throw new RangeError(`Mes inválido: ${diaOMes}`);
+  return nombre;
+}
+
+/** Último día del mes de un día de Lima. */
+export function ultimoDelMes(dia: Dia): Dia {
+  return sumarDias(`${sumarDias(`${dia.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+}
+
+/** "8:05 p. m.", en hora de Lima. */
+export function hora12(valor: Date | string): string {
+  const p = partes(instante(valor));
+  const h = Number(p.hour) % 24;
+  return `${h % 12 === 0 ? 12 : h % 12}:${p.minute} ${h < 12 ? "a. m." : "p. m."}`;
+}
+
+/** "2026-12-15" → "mar 15 dic". */
+export function diaCorto(dia: Dia): string {
+  const [semana = "", numero = "", , mes = ""] = diaLargo(dia).split(" ");
+  return `${semana.slice(0, 3)} ${numero} ${mes.slice(0, 3)}`;
+}
+
+/** "mar 15 dic, 8:05 p. m.", en hora de Lima. */
+export function diaYHora(valor: Date | string): string {
+  return `${diaCorto(diaLima(valor))}, ${hora12(valor)}`;
+}

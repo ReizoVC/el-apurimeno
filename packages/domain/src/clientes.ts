@@ -57,10 +57,11 @@ export function exigirClienteEliminable(alquileres: number, motivo: string): str
 }
 
 /**
- * Un cliente vetado no entra sin un código de autorización (decisión 35). `traeCodigo`: el ingreso trae uno; que sea
+ * Nadie ingresa sin identificarse, con DNI o nombre (decisión 43), y un cliente vetado no entra sin un código de autorización (decisión 35). `traeCodigo`: el ingreso trae uno; que sea
  * válido lo comprueba `validarCodigoAutorizacion`.
  */
 export function exigirIngresoPermitido(cliente: Cliente | null, traeCodigo: boolean): void {
-  if (cliente?.veto == null || traeCodigo) return;
+  if (cliente === null) throw new ErrorNegocio("CLIENT_REQUIRED");
+  if (cliente.veto === null || traeCodigo) return;
   throw new ErrorNegocio("CLIENT_BANNED", `Este cliente está vetado (${cliente.veto.motivo}). Solo puede entrar con un código de autorización de un Administrador.`);
 }

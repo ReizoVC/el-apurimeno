@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import type { Tablero as TableroApi } from "@apurimeno/contracts";
+import type { Deuda, Tablero as TableroApi } from "@apurimeno/contracts";
 import { calcularEstadoTemporal } from "@apurimeno/domain";
 import { Badge } from "@apurimeno/ui/components/badge";
 import { ESTADO_HABITACION, ESTADO_TEMPORAL } from "../componentes/estados";
-import { duracion, hora } from "@apurimeno/formato";
+import { duracion, hora, soles } from "@apurimeno/formato";
 import { pisoDe } from "../lib/formato";
 import { useAhoraServidor } from "../lib/reloj";
 
@@ -11,6 +11,7 @@ export type HabitacionEnTablero = TableroApi["habitaciones"][number];
 
 interface Props {
   tablero: TableroApi;
+  deudas: readonly Deuda[];
   seleccionada: string | null;
   onSeleccionar: (habitacionId: string) => void;
 }
@@ -21,7 +22,12 @@ interface Props {
  * regla del dominio (`calcularEstadoTemporal`, RN-11) sobre la hora del servidor, así cambia de color en vivo
  * entre una consulta y la siguiente.
  */
-export function Tablero({ tablero, seleccionada, onSeleccionar }: Props) {
+export function Tablero({
+  tablero,
+  deudas,
+  seleccionada,
+  onSeleccionar,
+}: Props) {
   const ahora = useAhoraServidor().toISOString();
   const pisos = useMemo(() => {
     const grupos = new Map<string, HabitacionEnTablero[]>();
@@ -56,6 +62,9 @@ export function Tablero({ tablero, seleccionada, onSeleccionar }: Props) {
                   ? 0
                   : Date.parse(alquiler.alquiler.salidaProgramadaEn) -
                     Date.parse(ahora);
+              const deuda = deudas.find(
+                (d) => d.alquilerId === alquiler?.alquiler.id,
+              );
               return (
                 <button
                   key={habitacion.id}
@@ -76,6 +85,11 @@ export function Tablero({ tablero, seleccionada, onSeleccionar }: Props) {
                       ? estilo.etiqueta
                       : `Ocupada · ${estilo.etiqueta}`}
                   </Badge>
+                  {deuda !== undefined && (
+                    <Badge className="bg-red-700 text-white">
+                      Debe {soles(deuda.monto)}
+                    </Badge>
+                  )}
                   {alquiler !== null && (
                     <span className="text-xs text-foreground/80">
                       Sale {hora(alquiler.alquiler.salidaProgramadaEn)} ·{" "}

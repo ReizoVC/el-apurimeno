@@ -17,7 +17,7 @@ import {
   type EstadoSimulado,
   type TransporteImpresora,
 } from "../../src/impresion/transporte.js";
-import { CONTRASENA, efectivo, prepararEntorno, ruta, type Entorno } from "../entorno.js";
+import { ID_CLIENTE, CONTRASENA, efectivo, prepararEntorno, ruta, type Entorno } from "../entorno.js";
 
 let e: Entorno;
 let app: FastifyInstance;
@@ -50,7 +50,7 @@ const ingreso = (clave: string) =>
   llamar(
     "POST",
     RUTAS.registrarIngreso,
-    { habitacionId: "hab-205", clienteId: null, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)] },
+    { habitacionId: "hab-205", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null, pagos: [efectivo(4000, 5000)] },
     clave,
   );
 
@@ -198,7 +198,7 @@ describe("Ingreso con productos (decisión 37)", () => {
       RUTAS.registrarIngreso,
       {
         habitacionId: "hab-205",
-        clienteId: null,
+        clienteId: ID_CLIENTE,
         horasAdicionalesAlIngreso: 0,
         ajuste: null,
         pagos: [efectivo(4150, 5000)],

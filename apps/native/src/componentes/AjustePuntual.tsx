@@ -37,11 +37,11 @@ export function AjustePuntual({
     return (
       <Button
         type="button"
-        variant="link"
-        className="self-start px-0"
+        variant="outline"
+        className="h-11 w-full border-2 text-base font-bold"
         onClick={() => setAbierto(true)}
       >
-        Ajustar precio…
+        Ajustar precio
       </Button>
     );
   }

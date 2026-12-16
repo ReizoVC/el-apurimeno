@@ -51,6 +51,7 @@ export default function Habitaciones() {
     tipo: "error" | "exito";
     texto: string;
   } | null>(null);
+  const marcaLimpieza = tienePermiso(sesion, "cleaning.mark_ready");
   const puedeBloquear = tienePermiso(sesion, "rooms.maintenance");
 
   const ejecutar = async (
@@ -120,6 +121,36 @@ export default function Habitaciones() {
                         >
                           Editar
                         </Button>
+                        {marcaLimpieza && h.estado === "LIBRE" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              void ejecutar(
+                                () => servidor.marcarHabitacionSucia(h.id),
+                                (r) =>
+                                  `Habitación ${r.numero}: queda por limpiar.`,
+                              )
+                            }
+                          >
+                            Está sucia
+                          </Button>
+                        )}
+                        {marcaLimpieza && h.estado === "PENDIENTE_LIMPIEZA" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              void ejecutar(
+                                () => servidor.marcarHabitacionLimpia(h.id),
+                                (r) =>
+                                  `Habitación ${r.numero}: limpia y libre.`,
+                              )
+                            }
+                          >
+                            Limpio
+                          </Button>
+                        )}
                         {puedeBloquear && h.estado === "LIBRE" && (
                           <Button
                             variant="ghost"

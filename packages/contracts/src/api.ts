@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AlquilerSchema, HoraAdicionalSchema } from "./alquileres.js";
 import { AccionAuditoriaSchema, RegistroAuditoriaSchema, TipoEntidadAuditadaSchema } from "./auditoria.js";
-import { MovimientoCajaSchema, TurnoSchema } from "./caja.js";
+import { MovimientoCajaSchema, DetalleCierreSchema, TurnoSchema } from "./caja.js";
 import { ClienteSchema, PrecioEspecialClienteSchema } from "./clientes.js";
 import {
   CentimosConSignoSchema,
@@ -45,6 +45,8 @@ export const RUTAS = {
   cerrarTurno: "/turnos/actual/cierre",
   turnosAbiertos: "/turnos/abiertos",
   forzarCierreTurno: "/turnos/:id/cierre-forzado",
+  /** Detalle del cierre de un turno propio ya cerrado (decisión 46). */
+  detalleCierre: "/turnos/:id/detalle-cierre",
   tablero: "/tablero",
   cotizarIngreso: "/alquileres/cotizacion",
   registrarIngreso: "/alquileres",
@@ -52,8 +54,16 @@ export const RUTAS = {
   registrarHoraAdicional: "/alquileres/:id/horas-adicionales",
   registrarSalida: "/alquileres/:id/salida",
   registrarSalidaSinPago: "/alquileres/:id/salida-sin-pago",
+  /** Ingreso que se cobra después (decisión 44): ocupa la habitación y deja una deuda en vez de un ticket. */
+  registrarIngresoSinCobrar: "/alquileres/sin-cobrar",
+  /** Deudas pendientes (decisión 44): de habitaciones ocupadas y de clientes que ya salieron. */
+  deudas: "/deudas",
+  cobrarDeuda: "/deudas/:id/cobro",
+  anularDeuda: "/deudas/:id/anulacion",
   /** Historial de alquileres con su cliente (decisión 32): solo con `client_pricing.manage`, nunca el cajero. */
   historialAlquileres: "/alquileres/historial",
+  /** Habitación, cliente y tienda en una sola lista, con los anulados (decisión 48). Mismo permiso. */
+  historial: "/historial",
   /** Quién ocupa la habitación, solo mientras el alquiler está abierto (decisión 32). */
   clienteDeAlquiler: "/alquileres/:id/cliente",
   /** Todo un alquiler: estancia, horas adicionales y cobros completos (decisión 34). Mismo permiso que el historial. */
@@ -74,10 +84,17 @@ export const RUTAS = {
   reporteVentas: "/reportes/ventas",
   reporteArqueos: "/reportes/arqueos",
   reporteOcupacion: "/reportes/ocupacion",
+  /** Los turnos de un periodo y el registro completo de uno (decisión 47). */
+  reporteTurnos: "/reportes/turnos",
+  registroTurno: "/reportes/turnos/:id",
+  /** Cuándo se vende más (decisión 49). */
+  estadisticas: "/reportes/estadisticas",
   reporteClientesYTienda: "/reportes/clientes-y-tienda",
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
   marcarHabitacionLista: "/habitaciones/:id/lista",
+  /** Devuelve a limpieza una habitación libre (decisión 45). */
+  marcarHabitacionSucia: "/habitaciones/:id/sucia",
   reportarMantenimiento: "/habitaciones/:id/reporte-mantenimiento",
   // Administración de habitaciones (CU-13, CU-14).
   habitaciones: "/habitaciones",
@@ -218,6 +235,9 @@ export type CerrarTurnoEntrada = z.infer<typeof CerrarTurnoEntradaSchema>;
 
 export const TurnoRespuestaSchema = TurnoSchema;
 
+/** Detalle del cierre: solo de un turno propio y ya cerrado, para no revelar el esperado antes (decisión 46). */
+export const DetalleCierreRespuestaSchema = DetalleCierreSchema;
+
 /** Turno abierto de quien consulta, o null si no tiene: el POS lo pide al iniciar (RN-32). */
 export const TurnoActualRespuestaSchema = z.object({ turno: TurnoSchema.nullable() }).strict();
 export type TurnoActualRespuesta = z.infer<typeof TurnoActualRespuestaSchema>;
@@ -294,6 +314,45 @@ export const RegistrarIngresoRespuestaSchema = z
   })
   .strict();
 export type RegistrarIngresoRespuesta = z.infer<typeof RegistrarIngresoRespuestaSchema>;
+
+/**
+ * Ingreso que se cobra después (decisión 44), p. ej. cuando paga la pareja que llega luego. Los productos se venden
+ * aparte, porque esos se pagan en el momento; un cliente vetado no puede usarlo.
+ */
+export const RegistrarIngresoSinCobrarEntradaSchema = CotizarIngresoEntradaSchema.extend({
+  ajuste: AjusteEntradaSchema.nullable(),
+}).strict();
+export type RegistrarIngresoSinCobrarEntrada = z.infer<typeof RegistrarIngresoSinCobrarEntradaSchema>;
+
+/** Lo que se debe por una habitación entregada sin cobrar (decisión 44). Solo se listan las pendientes. */
+export const DeudaSchema = z
+  .object({
+    id: IdSchema,
+    alquilerId: IdSchema,
+    habitacionNumero: TextoRequeridoSchema,
+    cliente: ClienteSchema,
+    monto: CentimosSchema,
+    registradaEn: FechaISOSchema,
+    /** Quién dejó entrar sin cobrar. */
+    registradaPorNombre: TextoRequeridoSchema,
+    /** false: el cliente ya salió sin pagar. */
+    alquilerAbierto: z.boolean(),
+    motivoSalida: TextoRequeridoSchema.nullable(),
+  })
+  .strict();
+export type Deuda = z.infer<typeof DeudaSchema>;
+
+export const RegistrarIngresoSinCobrarRespuestaSchema = z
+  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema, deuda: DeudaSchema })
+  .strict();
+export type RegistrarIngresoSinCobrarRespuesta = z.infer<typeof RegistrarIngresoSinCobrarRespuestaSchema>;
+
+/** Cobro de una deuda, siempre completa. El ticket sale en el turno de quien cobra. */
+export const CobrarDeudaEntradaSchema = z.object({ pagos: z.array(PagoEntradaSchema).min(1) }).strict();
+export type CobrarDeudaEntrada = z.infer<typeof CobrarDeudaEntradaSchema>;
+
+export const AnularDeudaEntradaSchema = z.object({ motivo: z.string() }).strict();
+export type AnularDeudaEntrada = z.infer<typeof AnularDeudaEntradaSchema>;
 
 /** Cotización de la hora adicional: el tipo lo decide el sistema (RF-08). */
 export const CotizacionHoraAdicionalRespuestaSchema = z
@@ -391,6 +450,96 @@ export const FilaHistorialAlquilerSchema = z
   .strict();
 export type FilaHistorialAlquiler = z.infer<typeof FilaHistorialAlquilerSchema>;
 
+/** Filtro del historial (decisión 48). Periodo [desde, hasta) en UTC; el Dashboard lo arma con días de Lima. */
+export const HistorialConsultaSchema = z
+  .object({ desde: FechaISOSchema, hasta: FechaISOSchema, habitacionId: IdSchema.optional(), clienteId: IdSchema.optional() })
+  .strict()
+  .refine((p) => p.desde < p.hasta, { path: ["hasta"], message: "El periodo debe terminar después de empezar." });
+export type HistorialConsulta = z.infer<typeof HistorialConsultaSchema>;
+
+/** Qué se cobró en un ticket, contado para leer: horas adicionales y productos, sin precios unitarios. */
+export const CobroHistorialSchema = z
+  .object({
+    ticketId: IdSchema,
+    origen: OrigenTicketSchema,
+    horas: z.number().int().nonnegative(),
+    productos: z.array(z.object({ descripcion: TextoRequeridoSchema, cantidad: MilesimasSchema.positive() }).strict()),
+    monto: CentimosSchema,
+    metodosPago: z.array(TextoRequeridoSchema),
+  })
+  .strict();
+export type CobroHistorial = z.infer<typeof CobroHistorialSchema>;
+
+/** Un alquiler con todo lo que pagó, o una venta de tienda que no es de ningún alquiler (`alquiler` null). */
+export const FilaHistorialSchema = z
+  .object({
+    /** Ingreso del alquiler, o momento de la venta. */
+    cuando: FechaISOSchema,
+    alquiler: z
+      .object({
+        id: IdSchema,
+        cerradoEn: FechaISOSchema.nullable(),
+        salidaSinPago: z.boolean(),
+        /** Deuda pendiente de la habitación (decisión 44); 0 si no debe. */
+        debe: CentimosSchema,
+      })
+      .strict()
+      .nullable(),
+    habitacionNumero: TextoRequeridoSchema.nullable(),
+    cliente: z.object({ id: IdSchema, nombre: TextoRequeridoSchema }).strict().nullable(),
+    cajeroNombre: TextoRequeridoSchema,
+    /** Solo cobros vigentes. */
+    cobros: z.array(CobroHistorialSchema),
+    totalHabitacion: CentimosSchema,
+    totalTienda: CentimosSchema,
+  })
+  .strict();
+export type FilaHistorial = z.infer<typeof FilaHistorialSchema>;
+
+/** Un cobro anulado en el periodo. `autorizadoPorNombre`: quién generó el código; null si anuló con su propio permiso. */
+export const AnuladoHistorialSchema = z
+  .object({
+    cobro: CobroHistorialSchema,
+    cobradoEn: FechaISOSchema,
+    anuladoEn: FechaISOSchema,
+    habitacionNumero: TextoRequeridoSchema.nullable(),
+    clienteNombre: TextoRequeridoSchema.nullable(),
+    motivo: z.string(),
+    anuladoPorNombre: TextoRequeridoSchema,
+    autorizadoPorNombre: TextoRequeridoSchema.nullable(),
+  })
+  .strict();
+export type AnuladoHistorial = z.infer<typeof AnuladoHistorialSchema>;
+
+export const HistorialSchema = z
+  .object({
+    /** De lo más nuevo a lo más antiguo. */
+    filas: z.array(FilaHistorialSchema),
+    resumen: z
+      .object({
+        habitaciones: CentimosSchema,
+        tienda: CentimosSchema,
+        ventasTienda: z.number().int().nonnegative(),
+        alquileres: z.number().int().nonnegative(),
+        clientes: z.number().int().nonnegative(),
+        /** El cliente que vino más veces; null si nadie repitió o hay empate. */
+        masFrecuente: z.object({ nombre: TextoRequeridoSchema, veces: z.number().int().positive() }).strict().nullable(),
+      })
+      .strict(),
+    anulados: z.array(AnuladoHistorialSchema),
+    resumenAnulados: z
+      .object({
+        cantidad: z.number().int().nonnegative(),
+        monto: CentimosSchema,
+        porTrabajador: z.array(
+          z.object({ nombre: TextoRequeridoSchema, cantidad: z.number().int().positive(), monto: CentimosSchema }).strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+export type Historial = z.infer<typeof HistorialSchema>;
+
 /**
  * Detalle de un alquiler (decisión 34): lo de su fila del historial, más las horas adicionales y los tickets completos,
  * con líneas, pagos, ajuste y anulación. Trae los nombres de los usuarios y de los métodos de pago que aparecen, porque
@@ -410,6 +559,10 @@ export const DetalleAlquilerSchema = z
   })
   .strict();
 export type DetalleAlquiler = z.infer<typeof DetalleAlquilerSchema>;
+
+/** `motivoDeuda` (decisión 44): obligatorio si la habitación sigue sin pagar. */
+export const SalidaEntradaSchema = z.object({ motivoDeuda: z.string().nullable().optional() }).strict();
+export type SalidaEntrada = z.infer<typeof SalidaEntradaSchema>;
 
 export const SalidaSinPagoEntradaSchema = z.object({ motivo: z.string() }).strict();
 export type SalidaSinPagoEntrada = z.infer<typeof SalidaSinPagoEntradaSchema>;
@@ -634,6 +787,61 @@ export const ReporteArqueosSchema = z
   .strict();
 export type ReporteArqueos = z.infer<typeof ReporteArqueosSchema>;
 
+/** Un turno con lo que se hizo en él (decisión 47). */
+export const FilaTurnoSchema = z
+  .object({
+    turno: TurnoSchema,
+    cajeroNombre: TextoRequeridoSchema,
+    cerradoPorNombre: TextoRequeridoSchema.nullable(),
+    /** Cobros vigentes del turno: uno anulado después deja de contar, como en el reporte de ventas. */
+    vendido: CentimosSchema,
+    /** Ingresos registrados en el turno, también los que entraron sin pagar. Sin los anulados. */
+    habitaciones: z.number().int().nonnegative(),
+    /** Unidades vendidas. Una cantidad con decimales (2,5 m) cuenta hacia arriba. */
+    productos: z.number().int().nonnegative(),
+    /** Anulaciones hechas en el turno, también de cobros de otro turno. */
+    anulaciones: z.number().int().nonnegative(),
+  })
+  .strict();
+export type FilaTurno = z.infer<typeof FilaTurnoSchema>;
+
+/** Turnos abiertos en el periodo, más los que siguen sin cerrar desde antes. Del más nuevo al más antiguo. */
+export const ReporteTurnosSchema = z.array(FilaTurnoSchema);
+export type ReporteTurnos = z.infer<typeof ReporteTurnosSchema>;
+
+/**
+ * Todo lo que pasó en un turno (decisión 47). Los nombres de clientes van en null si quien consulta no puede ver el
+ * historial de alquileres. `cierre` va en null mientras la caja sigue abierta (RN-34).
+ */
+export const RegistroTurnoSchema = z
+  .object({
+    resumen: FilaTurnoSchema,
+    cierre: DetalleCierreSchema.nullable(),
+    /** Los emitidos en el turno, del más antiguo al más nuevo, con los compensatorios. */
+    tickets: z.array(TicketSchema),
+    /** Compensatorios de otro turno que anulan cobros de este. */
+    anulacionesPosteriores: z.array(TicketSchema),
+    movimientos: z.array(MovimientoCajaSchema),
+    /** Ingresos del turno que entraron sin pagar (decisión 44) y qué pasó con esa deuda. */
+    sinCobrar: z.array(
+      z
+        .object({
+          alquilerId: IdSchema,
+          monto: CentimosSchema,
+          registradaEn: FechaISOSchema,
+          estado: z.enum(["PENDIENTE", "COBRADA", "ANULADA"]),
+        })
+        .strict(),
+    ),
+    /** Habitación y cliente de cada alquiler que aparece en los tickets o en `sinCobrar`. */
+    alquileres: z.record(IdSchema, z.object({ habitacionNumero: TextoRequeridoSchema, clienteNombre: TextoRequeridoSchema.nullable() }).strict()),
+    /** Número de cada habitación que una venta de tienda tiene de referencia. */
+    numerosHabitacion: z.record(IdSchema, TextoRequeridoSchema),
+    nombresMetodoPago: z.record(IdSchema, TextoRequeridoSchema),
+  })
+  .strict();
+export type RegistroTurno = z.infer<typeof RegistroTurnoSchema>;
+
 /** Ocupación por habitación de los alquileres ingresados en el periodo (RF-48). No cuenta alquileres anulados. */
 export const ReporteOcupacionSchema = z
   .object({
@@ -651,6 +859,49 @@ export const ReporteOcupacionSchema = z
   })
   .strict();
 export type ReporteOcupacion = z.infer<typeof ReporteOcupacionSchema>;
+
+/** Periodo de las estadísticas, en UTC. Hasta un año (con margen para el bisiesto). */
+export const EstadisticasConsultaSchema = PeriodoConsultaSchema.refine(
+  (p) => Date.parse(p.hasta) - Date.parse(p.desde) <= 366 * 86_400_000,
+  { path: ["hasta"], message: "El periodo no puede pasar de un año." },
+);
+
+const DiaConTotalSchema = z.object({ dia: z.string(), total: CentimosSchema }).strict();
+
+/**
+ * Cuándo se vende más (decisión 49). Solo días de Lima terminados y desde el primer turno registrado: `desde` y `hasta`
+ * son los que de verdad se contaron, ambos incluidos, o null si no quedó ninguno. Los promedios son por día, y un
+ * promedio es null si en el periodo no hubo un día de esos.
+ */
+export const EstadisticasSchema = z
+  .object({
+    /** Día del primer turno de caja: antes no hay datos. null si nunca se abrió uno. */
+    primerDia: z.string().nullable(),
+    desde: z.string().nullable(),
+    hasta: z.string().nullable(),
+    total: CentimosSchema,
+    habitaciones: CentimosSchema,
+    tienda: CentimosSchema,
+    porDia: z.array(DiaConTotalSchema),
+    /** De lunes a domingo. */
+    porDiaSemana: z.array(CentimosSchema.nullable()).length(7),
+    /** null con un solo día o con todos iguales. */
+    mejorDia: DiaConTotalSchema.nullable(),
+    peorDia: DiaConTotalSchema.nullable(),
+    promedioFinDeSemana: CentimosSchema.nullable(),
+    promedioLaborables: CentimosSchema.nullable(),
+    /** Alquileres por día, con un decimal. */
+    entradasPorDia: z.number().nonnegative().nullable(),
+    /** Lo vendido por turno cerrado, en promedio. */
+    porCajero: z.array(
+      z.object({ nombre: TextoRequeridoSchema, turnos: z.number().int().positive(), promedio: CentimosSchema }).strict(),
+    ),
+    /** De la más usada a la menos usada, también las que no se usaron. */
+    porHabitacion: ReporteOcupacionSchema.shape.habitaciones,
+    porMetodoPago: z.array(z.object({ nombre: TextoRequeridoSchema, total: CentimosSchema }).strict()),
+  })
+  .strict();
+export type Estadisticas = z.infer<typeof EstadisticasSchema>;
 
 /**
  * Clientes frecuentes y ganancia de la tienda del periodo (decisión 40). `clientes`: los que tienen alquileres no

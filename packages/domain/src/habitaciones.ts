@@ -62,6 +62,11 @@ export function marcarHabitacionLista(habitacion: Habitacion): Habitacion {
   return transicionar(habitacion, "PENDIENTE_LIMPIEZA", "LIBRE");
 }
 
+/** Corrige una habitación marcada limpia por error: vuelve a limpieza (decisión 45 de contracts). */
+export function marcarHabitacionSucia(habitacion: Habitacion): Habitacion {
+  return transicionar(habitacion, "LIBRE", "PENDIENTE_LIMPIEZA");
+}
+
 /** Limpieza reporta un daño en vez de marcarla lista (RN-31, CU-17). */
 export function reportarMantenimiento(habitacion: Habitacion): Habitacion {
   return transicionar(habitacion, "PENDIENTE_LIMPIEZA", "MANTENIMIENTO");

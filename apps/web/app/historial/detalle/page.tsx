@@ -1,8 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type {
   DetalleAlquiler,
   EstadoAlquiler,
@@ -25,10 +24,10 @@ import {
   TableRow,
 } from "@apurimeno/ui/components/table";
 import { cantidad, fechaHora, soles } from "@apurimeno/formato";
-import { Aviso, Encabezado } from "../../../../src/componentes/comunes";
-import { useCarga } from "../../../../src/lib/carga";
-import { ORIGEN_TICKET } from "../../../../src/lib/rotulos";
-import { servidor } from "../../../../src/lib/servidor";
+import { Aviso, Encabezado } from "../../../src/componentes/comunes";
+import { useCarga } from "../../../src/lib/carga";
+import { ORIGEN_TICKET } from "../../../src/lib/rotulos";
+import { servidor } from "../../../src/lib/servidor";
 
 const ESTADO: Record<EstadoAlquiler, string> = {
   ABIERTO: "En la habitación",
@@ -51,18 +50,20 @@ export default function PaginaDetalleAlquiler() {
 }
 
 function DetalleAlquilerPagina() {
+  const router = useRouter();
   const id = useSearchParams().get("id") ?? "";
   const detalle = useCarga(() => servidor.detalleAlquiler(id), [id]);
   const d = detalle.datos;
 
   return (
     <>
-      <Link
-        href="/administracion/alquileres"
-        className="text-sm text-muted-foreground hover:text-foreground"
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="self-start text-sm text-muted-foreground hover:text-foreground"
       >
-        ← Historial de alquileres
-      </Link>
+        ← Volver
+      </button>
       <Encabezado
         titulo={d === null ? "Alquiler" : `Habitación ${d.habitacionNumero}`}
         descripcion="Detalle del alquiler con su cliente y sus cobros. Datos personales: no los comparta."
@@ -193,7 +194,7 @@ function Contenido({ d }: { d: DetalleAlquiler }) {
 
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Cobros · {soles(cobrado)}</CardTitle>
+          <CardTitle>Cobros de la habitación · {soles(cobrado)}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {d.tickets.length === 0 && (

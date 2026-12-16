@@ -5,6 +5,7 @@ import {
   crearHabitacion,
   editarHabitacion,
   marcarHabitacionLista,
+  marcarHabitacionSucia,
   reactivarHabitacion,
   reportarMantenimiento,
 } from "@apurimeno/domain";
@@ -112,6 +113,11 @@ async function transicionar(
 /** CU-16, RN-30: PENDIENTE_LIMPIEZA → LIBRE, sin confirmación del cajero. */
 export function marcarListaServicio(ctx: ContextoServicio, id: string): Promise<Habitacion> {
   return transicionar(ctx, id, marcarHabitacionLista, null);
+}
+
+/** LIBRE → PENDIENTE_LIMPIEZA: se marcó limpia por error (decisión 45 de contracts). */
+export function marcarSuciaServicio(ctx: ContextoServicio, id: string): Promise<Habitacion> {
+  return transicionar(ctx, id, marcarHabitacionSucia, null);
 }
 
 /** CU-17, RN-31: PENDIENTE_LIMPIEZA → MANTENIMIENTO. El motivo es recomendado (RF-41). */

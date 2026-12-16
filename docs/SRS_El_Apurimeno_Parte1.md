@@ -120,7 +120,7 @@ El dominio de este proyecto es la operación de un establecimiento de hospedaje 
 
 ### 4.2 Naturaleza del negocio
 
-El Apurimeño es un negocio familiar, formalmente registrado, de operación continua (24 horas, todos los días), cuya actividad principal es el alquiler de habitaciones por bloques de horas. Es un negocio de alta rotación (cada habitación puede recibir varios clientes al día) y de cobro inmediato (no existe la noción de crédito o cuenta por cobrar: todo se paga en el momento). La confianza operativa recae hoy casi enteramente en el criterio del personal de turno y en la memoria y buen juicio de la propietaria para las decisiones comerciales no estandarizadas (precios especiales, tolerancia con ciertos clientes).
+El Apurimeño es un negocio familiar, formalmente registrado, de operación continua (24 horas, todos los días), cuya actividad principal es el alquiler de habitaciones por bloques de horas. Es un negocio de alta rotación (cada habitación puede recibir varios clientes al día) y de cobro inmediato (todo se paga en el momento, salvo la habitación que se entrega con "Paga después" y queda como deuda del cliente; decisión 44 de `packages/contracts/README.md`). La confianza operativa recae hoy casi enteramente en el criterio del personal de turno y en la memoria y buen juicio de la propietaria para las decisiones comerciales no estandarizadas (precios especiales, tolerancia con ciertos clientes).
 
 ### 4.3 Modelo operativo actual
 
@@ -736,7 +736,7 @@ Dada la enorme disparidad de complejidad entre las operaciones del sistema, este
 12. El sistema confirma la operación al cajero, mostrando la nueva hora de salida programada.
 
 **Flujos alternativos:**
-- A1. *Cliente no proporciona documento ni nombre:* el sistema permite continuar sin esos datos (RN establece que se solicitan siempre, pero no son obligatorios); no podrá aplicarse un precio especial en esta visita porque no hay forma de identificarlo.
+- A1. *Cliente no proporciona documento ni nombre:* el sistema permite continuar sin esos datos (RN establece que se solicitan siempre, pero no son obligatorios); no podrá aplicarse un precio especial en esta visita porque no hay forma de identificarlo. **Cambiado el 15/12/2026 (decisión 43 de `packages/contracts/README.md`):** el DNI o el nombre es obligatorio; sin ninguno de los dos no se registra el ingreso.
 - A2. *El cajero aplica un ajuste puntual antes de cobrar:* se ejecuta CU-10 como parte de este flujo, en el paso 8.
 - A3. *El cliente no desea horas adicionales al ingresar:* se omiten los pasos 6 y 7; el resto del flujo continúa sin cambios.
 

@@ -68,9 +68,21 @@ const SECCIONES: {
     grupo: "",
   },
   {
-    href: "/reportes",
-    etiqueta: "Reportes",
+    href: "/turnos",
+    etiqueta: "Turnos",
     permiso: "reports.view",
+    grupo: "",
+  },
+  {
+    href: "/estadisticas",
+    etiqueta: "Estadísticas",
+    permiso: "reports.view",
+    grupo: "",
+  },
+  {
+    href: "/historial",
+    etiqueta: "Historial",
+    permiso: "client_pricing.manage",
     grupo: "",
   },
   {
@@ -82,12 +94,6 @@ const SECCIONES: {
   {
     href: "/administracion/clientes",
     etiqueta: "Clientes y precios",
-    permiso: "client_pricing.manage",
-    grupo: "Administración",
-  },
-  {
-    href: "/administracion/alquileres",
-    etiqueta: "Historial de alquileres",
     permiso: "client_pricing.manage",
     grupo: "Administración",
   },
@@ -140,9 +146,9 @@ const SECCIONES: {
     grupo: "Control",
   },
   {
-    href: "/turnos",
-    etiqueta: "Turnos abiertos",
-    permiso: "shifts.force_close",
+    href: "/deudas",
+    etiqueta: "Deudas",
+    permiso: "tickets.void",
     grupo: "Control",
   },
   {

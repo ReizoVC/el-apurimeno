@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  Deuda,
   MetodoPago,
   Tablero as TableroApi,
   Turno,
@@ -7,19 +8,22 @@ import type {
 import { Button } from "@apurimeno/ui/components/button";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@apurimeno/ui/components/card";
 import { Aviso } from "../componentes/Aviso";
 import { TituloHabitacion } from "../componentes/TituloHabitacion";
+import { ListaDeudas } from "../componentes/Deudas";
+import { BotonLimpieza } from "../componentes/BotonLimpieza";
 import { AvisoImpresora } from "../componentes/AvisoImpresora";
 import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
 import { sincronizarReloj } from "../lib/reloj";
 import { mensajeDe, servidor } from "../lib/servidor";
-import type { Sesion } from "../lib/sesion";
-import { AbrirTurno, Caja } from "./Caja";
+import { borrarSesion, tienePermiso, type Sesion } from "../lib/sesion";
+import { AbrirTurno, Caja, ResultadoCierre } from "./Caja";
 import { HabitacionOcupada } from "./HabitacionOcupada";
 import { Ingreso } from "./Ingreso";
 import type { CarritoProductos } from "../componentes/ProductosIngreso";
@@ -29,18 +33,17 @@ import { Tablero } from "./Tablero";
 /** Cada cuánto se vuelve a pedir el tablero: las salidas y la limpieza cambian estados desde otros equipos. */
 const INTERVALO_TABLERO_MS = 15_000;
 
-const AVISO_CAJA_ABIERTA = "Cierre la caja antes de salir.";
-
 interface Props {
   sesion: Sesion;
   onSalir: () => void;
 }
 
-type Pestana = "habitaciones" | "tienda" | "caja";
+type Pestana = "habitaciones" | "tienda" | "deudas" | "caja";
 
 const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: "habitaciones", etiqueta: "Habitaciones" },
   { id: "tienda", etiqueta: "Tienda" },
+  { id: "deudas", etiqueta: "Deudas" },
   { id: "caja", etiqueta: "Caja" },
 ];
 
@@ -56,18 +59,25 @@ type EstadoTurno =
  */
 export function Principal({ sesion, onSalir }: Props) {
   const [tablero, setTablero] = useState<TableroApi | null>(null);
+  /** Habitaciones que entraron sin pagar (decisión 44 de contracts). Se recargan con el tablero. */
+  const [deudas, setDeudas] = useState<Deuda[]>([]);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [metodos, setMetodos] = useState<MetodoPago[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [pestana, setPestana] = useState<Pestana>("habitaciones");
   const [turno, setTurno] = useState<EstadoTurno>({ tipo: "consultando" });
+  /** El turno que el cajero acaba de cerrar: solo queda ver el resultado y salir. */
+  const [cerrado, setCerrado] = useState<Turno | null>(null);
   /** Sube con cada cobro: el aviso de la impresora se revisa poco después. */
   const [cobros, setCobros] = useState(0);
   /** Productos del ingreso abierto: los agregan el panel de ingreso y la pestaña Tienda. */
   const [carritoIngreso, setCarritoIngreso] = useState<CarritoProductos>(
     new Map(),
   );
+
+  const marcaLimpieza = tienePermiso(sesion, "cleaning.mark_ready");
+  const veDeudas = tienePermiso(sesion, "rentals.checkin");
 
   const cargarTablero = useCallback(async () => {
     try {
@@ -85,13 +95,17 @@ export function Principal({ sesion, onSalir }: Props) {
               ? previo
               : { tipo: "sin-turno", aviso: null },
       );
-      const t = await servidor.tablero();
+      const [t, d] = await Promise.all([
+        servidor.tablero(),
+        veDeudas ? servidor.deudas() : [],
+      ]);
+      setDeudas(d);
       sincronizarReloj(t.ahora);
       setTablero(t);
     } catch (error) {
       setAviso(mensajeDe(error));
     }
-  }, []);
+  }, [veDeudas]);
 
   useEffect(() => {
     void cargarTablero();
@@ -120,6 +134,21 @@ export function Principal({ sesion, onSalir }: Props) {
     [cargarTablero],
   );
 
+  /** Cambiar la limpieza no es un cobro: no revisa la impresora. */
+  const limpiezaCambiada = (mensaje: string) => {
+    setExito(mensaje);
+    setSeleccionada(null);
+    setCarritoIngreso(new Map());
+    void cargarTablero();
+  };
+
+  /** Cobrar una deuda no cierra el ingreso que esté a medio llenar. */
+  const deudaCobrada = (mensaje: string) => {
+    setExito(mensaje);
+    setCobros((n) => n + 1);
+    void cargarTablero();
+  };
+
   /**
    * Con la caja abierta no se puede cerrar sesión: se lleva al cajero a cerrarla. Se consulta al servidor en el
    * momento, porque un Administrador pudo cerrarla desde el Dashboard. Si no responde, vale lo último que se supo.
@@ -137,9 +166,16 @@ export function Principal({ sesion, onSalir }: Props) {
     }
     setExito(null);
     setPestana("caja");
-    setAviso(AVISO_CAJA_ABIERTA);
+    setAviso("Cierre la caja antes de salir.");
     if (turno.tipo !== "abierto") void cargarTablero();
   };
+
+  if (cerrado !== null)
+    return (
+      <div className="flex min-h-screen items-center bg-muted/30 p-4">
+        <ResultadoCierre turno={cerrado} onSalir={onSalir} />
+      </div>
+    );
 
   const elegida =
     tablero?.habitaciones.find((h) => h.habitacion.id === seleccionada) ?? null;
@@ -171,6 +207,9 @@ export function Principal({ sesion, onSalir }: Props) {
                 }}
               >
                 {p.etiqueta}
+                {p.id === "deudas" && deudas.length > 0
+                  ? ` (${deudas.length})`
+                  : ""}
               </Button>
             ))}
           </nav>
@@ -221,14 +260,26 @@ export function Principal({ sesion, onSalir }: Props) {
           <Caja
             key={turno.turno.id}
             turno={turno.turno}
-            onCierre={() =>
-              setAviso((a) => (a === AVISO_CAJA_ABIERTA ? null : a))
-            }
-            onCerrado={() => {
-              setTurno({ tipo: "sin-turno", aviso: null });
-              setPestana("habitaciones");
+            onCerrado={(t) => {
+              // La sesión guardada se borra ya: si cierran la ventana sin presionar "Salir", también queda cerrada.
+              borrarSesion();
+              setCerrado(t);
             }}
           />
+        )}
+        {turno.tipo === "abierto" && pestana === "deudas" && (
+          <section className="flex max-w-2xl flex-col gap-3">
+            <h2 className="text-lg font-semibold">Deudas pendientes</h2>
+            {deudas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nadie debe nada.</p>
+            ) : (
+              <ListaDeudas
+                deudas={deudas}
+                metodos={metodos}
+                onCobrada={deudaCobrada}
+              />
+            )}
+          </section>
         )}
         {turno.tipo === "abierto" && pestana === "tienda" && (
           <Tienda
@@ -272,6 +323,7 @@ export function Principal({ sesion, onSalir }: Props) {
               <div className="min-w-0 flex-1">
                 <Tablero
                   tablero={tablero}
+                  deudas={deudas}
                   seleccionada={seleccionada}
                   onSeleccionar={(id) => {
                     setExito(null);
@@ -281,7 +333,14 @@ export function Principal({ sesion, onSalir }: Props) {
                 />
               </div>
               {elegida !== null && (
-                <aside className="sticky top-4 w-[26rem] shrink-0">
+                <aside className="sticky top-4 flex w-[26rem] shrink-0 flex-col gap-3">
+                  {marcaLimpieza && elegida.habitacion.estado === "LIBRE" && (
+                    <BotonLimpieza
+                      key={elegida.habitacion.id}
+                      habitacion={elegida.habitacion}
+                      onCambiada={limpiezaCambiada}
+                    />
+                  )}
                   {elegida.habitacion.estado === "LIBRE" ? (
                     <Ingreso
                       key={elegida.habitacion.id}
@@ -289,6 +348,8 @@ export function Principal({ sesion, onSalir }: Props) {
                       sesion={sesion}
                       metodos={metodos}
                       onRegistrado={terminar}
+                      deudas={deudas}
+                      onDeudaCobrada={deudaCobrada}
                       onCancelar={() => {
                         setSeleccionada(null);
                         setCarritoIngreso(new Map());
@@ -305,6 +366,11 @@ export function Principal({ sesion, onSalir }: Props) {
                       key={elegida.alquiler.alquiler.id}
                       habitacion={elegida.habitacion}
                       ocupacion={elegida.alquiler}
+                      deuda={
+                        deudas.find(
+                          (d) => d.alquilerId === elegida.alquiler?.alquiler.id,
+                        ) ?? null
+                      }
                       sesion={sesion}
                       metodos={metodos}
                       onTerminado={terminar}
@@ -327,6 +393,16 @@ export function Principal({ sesion, onSalir }: Props) {
                           }
                         </CardDescription>
                       </CardHeader>
+                      {marcaLimpieza &&
+                        elegida.habitacion.estado === "PENDIENTE_LIMPIEZA" && (
+                          <CardContent>
+                            <BotonLimpieza
+                              key={elegida.habitacion.id}
+                              habitacion={elegida.habitacion}
+                              onCambiada={limpiezaCambiada}
+                            />
+                          </CardContent>
+                        )}
                     </Card>
                   )}
                 </aside>

@@ -192,6 +192,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `GET /tablero` | `CONSULTAR_TABLERO` | — |
 | `GET /alquileres/:id/cliente` | `CONSULTAR_CLIENTE_DE_ALQUILER` | — |
 | `GET /alquileres/historial?desde=&hasta=&habitacionId=&clienteId=` | `CONSULTAR_HISTORIAL_ALQUILERES` | — |
+| `GET /historial?desde=&hasta=&habitacionId=&clienteId=` | `CONSULTAR_HISTORIAL_ALQUILERES` | — |
 | `GET /alquileres/:id/detalle` | `CONSULTAR_DETALLE_ALQUILER` | — |
 | `POST /turnos/actual/cierre` | `CERRAR_TURNO` | — |
 | `POST /alquileres/cotizacion` | `REGISTRAR_INGRESO` | — |
@@ -199,6 +200,10 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `GET /alquileres/:id/hora-adicional/cotizacion` | `COBRAR_HORA_ADICIONAL` | — |
 | `POST /alquileres/:id/horas-adicionales` | `COBRAR_HORA_ADICIONAL` | Sí |
 | `POST /alquileres/:id/salida` | `REGISTRAR_SALIDA` | — |
+| `POST /alquileres/sin-cobrar` (decisión 44) | `REGISTRAR_INGRESO_SIN_COBRAR` | Sí |
+| `GET /deudas` | `CONSULTAR_DEUDAS` | — |
+| `POST /deudas/:id/cobro` | `COBRAR_DEUDA` | Sí |
+| `POST /deudas/:id/anulacion` | `ANULAR_DEUDA` | — |
 | `POST /alquileres/:id/salida-sin-pago` | `REGISTRAR_SALIDA_SIN_PAGO` | — |
 | `GET /categorias-producto` | `VENDER` o `GESTIONAR_PRODUCTOS` | — |
 | `POST /categorias-producto` | `GESTIONAR_PRODUCTOS` | — |
@@ -217,9 +222,12 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `GET /reportes/ventas?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
 | `GET /reportes/arqueos?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
 | `GET /reportes/ocupacion?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
+| `GET /reportes/estadisticas?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
+| `GET /reportes/turnos?desde=&hasta=`, `GET /reportes/turnos/:id` | `CONSULTAR_REPORTES` | — |
 | `POST /turnos/actual/movimientos` | `REGISTRAR_MOVIMIENTO_CAJA` | Sí |
 | `GET /habitaciones/pendientes-limpieza` | `VER_PENDIENTES_LIMPIEZA` | — |
 | `POST /habitaciones/:id/lista` | `MARCAR_HABITACION_LISTA` | — (decisión 18) |
+| `POST /habitaciones/:id/sucia` | `MARCAR_HABITACION_SUCIA` | — (decisión 45) |
 | `POST /habitaciones/:id/reporte-mantenimiento` | `REPORTAR_MANTENIMIENTO` | — (decisión 18) |
 | `GET /habitaciones` | `CONSULTAR_TABLERO`, `GESTIONAR_HABITACIONES` o `BLOQUEAR_O_REACTIVAR_HABITACION` | — |
 | `POST /habitaciones`, `PUT /habitaciones/:id` | `GESTIONAR_HABITACIONES` | — |
@@ -233,6 +241,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `PUT /usuarios/:id/contrasena` | `GESTIONAR_USUARIOS` | — |
 | `GET /rangos` | `GESTIONAR_USUARIOS` o `GESTIONAR_RANGOS` | — |
 | `POST /rangos`, `PUT /rangos/:id` | `GESTIONAR_RANGOS` | — |
+| `GET /turnos/:id/detalle-cierre` (turno propio y cerrado) | `CONSULTAR_DETALLE_CIERRE` | — |
 | `GET /turnos/abiertos` | `FORZAR_CIERRE_TURNO` | — |
 | `POST /turnos/:id/cierre-forzado` | `FORZAR_CIERRE_TURNO` | — |
 | `GET /configuracion`, `PUT /configuracion` | `CONFIGURAR_PARAMETROS` | — |
@@ -400,6 +409,10 @@ El periodo es `[desde, hasta)` en UTC. La agregación es de `@apurimeno/domain` 
 - **Ventas:** tickets emitidos en el periodo que siguen vigentes (cobros no anulados), por origen,
   método de pago, día, turno y producto.
 - **Arqueos:** turnos cerrados en el periodo, con la suma de diferencias.
+- **Estadísticas:** promedios por día de la semana, mejor y peor día, habitaciones y cajeros, solo con días terminados
+  (decisión 49 de contracts).
+- **Turnos:** los abiertos en el periodo y los que siguen sin cerrar, con lo vendido, las habitaciones, los productos y las
+  anulaciones; y el registro completo de uno (decisión 47 de contracts).
 - **Ocupación:** alquileres ingresados en el periodo que no fueron anulados; horas vendidas e ingresos
   por habitación.
 

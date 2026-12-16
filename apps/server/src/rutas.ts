@@ -59,6 +59,8 @@ import {
   DetalleAlquilerSchema,
   FilaHistorialAlquilerSchema,
   HistorialAlquileresConsultaSchema,
+  EstadisticasConsultaSchema,
+  EstadisticasSchema,
   HistorialConsultaSchema,
   HistorialSchema,
 } from "@apurimeno/contracts";
@@ -107,6 +109,7 @@ import {
 } from "./servicios/turnos.js";
 import { anularDeudaServicio, cobrarDeudaServicio, listarDeudas, registrarIngresoSinCobrarServicio } from "./servicios/deudas.js";
 import { clienteDeAlquilerServicio, detalleAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
+import { estadisticasServicio } from "./servicios/estadisticas.js";
 import { historialServicio } from "./servicios/historial.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
@@ -383,6 +386,10 @@ export function registrarRutas(
 
   app.get(RUTAS.reporteOcupacion, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
     ReporteOcupacionSchema.parse(await reporteOcupacionServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.estadisticas, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
+    EstadisticasSchema.parse(await estadisticasServicio(ctx(request), validar(EstadisticasConsultaSchema, request.query))),
   );
 
   app.get(RUTAS.reporteTurnos, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>

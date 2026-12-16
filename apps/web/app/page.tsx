@@ -81,7 +81,7 @@ const LEYENDA = [
 /**
  * Vista general (pedido de la propietaria, 13/12/2026: "muy confuso"). Arriba, lo de hoy en tres números; después,
  * de dónde vino el dinero, las habitaciones por color y el resumen de la semana o del mes. Solo cobros vigentes,
- * como en Reportes. El día es el de Lima según la hora del servidor.
+ * como en Estadísticas. El día es el de Lima según la hora del servidor.
  */
 export default function VistaGeneral() {
   const sesion = useSesion();

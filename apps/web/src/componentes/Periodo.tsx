@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@apurimeno/ui/components/button";
 import { Input } from "@apurimeno/ui/components/input";
-import { diaLima, sumarDias } from "@apurimeno/formato";
+import { diaLargo, diaLima, sumarDias } from "@apurimeno/formato";
 import { Campo } from "./comunes";
 
 export interface Dias {
@@ -14,6 +14,17 @@ export interface Dias {
 /** Hoy en Lima según el reloj del equipo: solo sirve para proponer fechas; el filtro se aplica en el servidor. */
 export function hoyLima(): string {
   return diaLima(new Date());
+}
+
+/** "del 9 al 15 de diciembre". */
+export function rangoDeDias({ desde, hasta }: Dias): string {
+  const largo = (dia: string) => diaLargo(dia).split(" ").slice(1).join(" ");
+  if (desde === hasta) return diaLargo(desde);
+  const inicio =
+    desde.slice(0, 7) === hasta.slice(0, 7)
+      ? String(Number(desde.slice(8)))
+      : largo(desde);
+  return `del ${inicio} al ${largo(hasta)}`;
 }
 
 export function atajos(): { etiqueta: string; dias: Dias }[] {
@@ -37,7 +48,7 @@ export function atajos(): { etiqueta: string; dias: Dias }[] {
 
 /**
  * Periodo en días de Lima, ambos incluidos. Se aplica al pulsar "Consultar" (o un atajo), no con cada
- * tecla, para no pedir reportes a medio escribir.
+ * tecla, para no consultar a medio escribir.
  */
 export function SelectorPeriodo({
   valor,

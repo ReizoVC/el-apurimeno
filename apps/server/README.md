@@ -222,6 +222,7 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `GET /reportes/ventas?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
 | `GET /reportes/arqueos?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
 | `GET /reportes/ocupacion?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
+| `GET /reportes/estadisticas?desde=&hasta=` | `CONSULTAR_REPORTES` | — |
 | `GET /reportes/turnos?desde=&hasta=`, `GET /reportes/turnos/:id` | `CONSULTAR_REPORTES` | — |
 | `POST /turnos/actual/movimientos` | `REGISTRAR_MOVIMIENTO_CAJA` | Sí |
 | `GET /habitaciones/pendientes-limpieza` | `VER_PENDIENTES_LIMPIEZA` | — |
@@ -408,6 +409,8 @@ El periodo es `[desde, hasta)` en UTC. La agregación es de `@apurimeno/domain` 
 - **Ventas:** tickets emitidos en el periodo que siguen vigentes (cobros no anulados), por origen,
   método de pago, día, turno y producto.
 - **Arqueos:** turnos cerrados en el periodo, con la suma de diferencias.
+- **Estadísticas:** promedios por día de la semana, mejor y peor día, habitaciones y cajeros, solo con días terminados
+  (decisión 49 de contracts).
 - **Turnos:** los abiertos en el periodo y los que siguen sin cerrar, con lo vendido, las habitaciones, los productos y las
   anulaciones; y el registro completo de uno (decisión 47 de contracts).
 - **Ocupación:** alquileres ingresados en el periodo que no fueron anulados; horas vendidas e ingresos

@@ -6,6 +6,7 @@ import {
   cantidadConUnidad,
   diaLima,
   leerCantidad,
+  diaCorto,
   diaLargo,
   diaYHora,
   diasEntre,
@@ -15,6 +16,8 @@ import {
   hace,
   hora,
   hora12,
+  nombreMes,
+  ultimoDelMes,
   inicioDiaLima,
   leerSoles,
   nombreDia,
@@ -117,6 +120,11 @@ describe("Cantidades en milésimas (decisión 31 de contracts)", () => {
 describe("fechas para leer", () => {
   it("día largo y hora de 12 horas, en Lima", () => {
     expect(diaLargo("2026-12-15")).toBe("martes 15 de diciembre");
+    expect(diaCorto("2026-12-15")).toBe("mar 15 dic");
+    expect(nombreMes("2026-09")).toBe("setiembre");
+    expect(() => nombreMes("2026-13")).toThrow(RangeError);
+    expect(ultimoDelMes("2026-12-15")).toBe("2026-12-31");
+    expect(ultimoDelMes("2028-02-01")).toBe("2028-02-29");
     expect(hora12("2026-12-16T01:05:00.000Z")).toBe("8:05 p. m.");
     expect(hora12("2026-12-15T05:00:00.000Z")).toBe("12:00 a. m.");
     expect(hora12("2026-12-15T17:30:00.000Z")).toBe("12:30 p. m.");

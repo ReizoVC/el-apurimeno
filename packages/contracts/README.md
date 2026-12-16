@@ -577,6 +577,15 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     - **Anulados** va por la fecha en que se anuló, con el motivo, quién anuló y quién autorizó con un código. Es solo de
       consulta: no avisa a nadie. Un alquiler anulado sale ahí y no en la lista.
     - **Compatibilidad:** ruta nueva; `GET /alquileres/historial` sigue igual y la ficha del cliente la usa.
+49. **Estadísticas** (`GET /reportes/estadisticas`; `reports.view`). Reemplaza a Reportes en el Dashboard, que desaparece.
+    Pedido de la clienta, que aprobó el diseño el 16/12/2026.
+    - Cuenta solo **días terminados**: hoy a medias sería siempre el día más bajo. Tampoco cuenta los días anteriores al
+      primer turno registrado. Un día terminado sin ventas sí cuenta, como cero.
+    - Al comparar con un mes que no ha terminado, la pantalla pide los **mismos días** de los dos meses.
+    - El promedio de cada cajero es **por turno** cerrado, para que no salga mejor quien solo trabajó más días. Depende
+      también del horario: es una referencia, no una calificación.
+    - Lo vendido sigue la regla del reporte de ventas (cobros vigentes, por la fecha del cobro).
+    - **Compatibilidad:** ruta nueva; las de reportes anteriores siguen igual.
 
 ## Decisiones pendientes que afectan el contrato
 

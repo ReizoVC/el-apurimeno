@@ -29,7 +29,6 @@ import {
 import {
   cantidad,
   diaCorto,
-  diaLargo,
   diaLima,
   diaYHora,
   hora12,
@@ -47,7 +46,7 @@ import {
   ElegirFechas,
   atajos,
   hoyLima,
-  type Dias,
+  rangoDeDias,
 } from "../../src/componentes/Periodo";
 import { Metrica } from "../../src/componentes/resumen";
 import { useCarga } from "../../src/lib/carga";
@@ -73,17 +72,6 @@ type Vista = (typeof VISTAS)[number][0];
 const PATRON_DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** Filas que se dibujan por vez. Los totales siempre son de todas. */
 const FILAS_POR_VEZ = 100;
-
-/** "del 9 al 15 de diciembre". */
-function rango({ desde, hasta }: Dias): string {
-  const largo = (dia: string) => diaLargo(dia).split(" ").slice(1).join(" ");
-  if (desde === hasta) return diaLargo(desde);
-  const inicio =
-    desde.slice(0, 7) === hasta.slice(0, 7)
-      ? String(Number(desde.slice(8)))
-      : largo(desde);
-  return `del ${inicio} al ${largo(hasta)}`;
-}
 
 const contar = (n: number, uno: string, varios: string) =>
   `${n} ${n === 1 ? uno : varios}`;
@@ -141,7 +129,7 @@ function HistorialPagina() {
   const titulo = [
     habitacionId === "" ? null : `Habitación ${numero ?? "…"}`,
     clienteId === "" ? null : nombreCliente,
-    rango({ desde, hasta }),
+    rangoDeDias({ desde, hasta }),
   ]
     .filter((x) => x !== null)
     .join(", ");

@@ -74,8 +74,8 @@ const SECCIONES: {
     grupo: "",
   },
   {
-    href: "/reportes",
-    etiqueta: "Reportes",
+    href: "/estadisticas",
+    etiqueta: "Estadísticas",
     permiso: "reports.view",
     grupo: "",
   },

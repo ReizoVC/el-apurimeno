@@ -19,6 +19,7 @@ import {
   MovimientoStockRespuestaSchema,
   PrecioEspecialRespuestaSchema,
   ProductoSchema,
+  EstadisticasSchema,
   HistorialSchema,
   RUTAS,
   RangoRespuestaSchema,
@@ -212,6 +213,8 @@ export const servidor = {
     ),
   reporteTurnos: (p: PeriodoConsulta) =>
     llamar("GET", `${RUTAS.reporteTurnos}${query(p)}`, ReporteTurnosSchema),
+  estadisticas: (p: PeriodoConsulta) =>
+    llamar("GET", `${RUTAS.estadisticas}${query(p)}`, EstadisticasSchema),
   registroTurno: (id: string) =>
     llamar("GET", conId(RUTAS.registroTurno, id), RegistroTurnoSchema),
   reporteOcupacion: (p: PeriodoConsulta) =>

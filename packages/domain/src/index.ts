@@ -10,6 +10,7 @@ export * from "./inventario.js";
 export * from "./tickets.js";
 export * from "./anulacion.js";
 export * from "./permisos.js";
+export * from "./estadisticas.js";
 export * from "./historial.js";
 export * from "./reportes.js";
 export * from "./comprobantes.js";

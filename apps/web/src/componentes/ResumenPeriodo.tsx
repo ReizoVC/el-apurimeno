@@ -14,9 +14,11 @@ import {
   diasEntre,
   inicioDiaLima,
   nombreDia,
+  nombreMes,
   periodoDeDias,
   soles,
   sumarDias,
+  ultimoDelMes,
   type Dia,
 } from "@apurimeno/formato";
 import { useCarga } from "../lib/carga";
@@ -27,19 +29,11 @@ import { Barras, Metrica, Ranking, comparacion } from "./resumen";
 type Modo = "semana" | "mes";
 
 const MAXIMO_RANKING = 5;
-const formatoMes = new Intl.DateTimeFormat("es-PE", {
-  month: "long",
-  timeZone: "UTC",
-});
-const nombreMes = (dia: Dia) =>
-  formatoMes.format(new Date(`${dia}T12:00:00.000Z`));
 
 /** Lunes = 0 … domingo = 6. Mediodía UTC: el día de la semana de una fecha de calendario. */
 const diaDeSemana = (dia: Dia) =>
   (new Date(`${dia}T12:00:00.000Z`).getUTCDay() + 6) % 7;
 const numeroDia = (dia: Dia) => Number(dia.slice(8, 10));
-const ultimoDelMes = (dia: Dia) =>
-  sumarDias(`${sumarDias(`${dia.slice(0, 8)}28`, 4).slice(0, 8)}01`, -1);
 
 /** Tramos del mes para las barras: 1 al 7, 8 al 14, 15 al 21, 22 al 28 y 29 al fin. */
 const TRAMOS = [
@@ -179,7 +173,7 @@ export function ResumenPeriodo({ hoy, ahora }: { hoy: Dia; ahora: string }) {
             Este mes
           </Button>
           <Button size="sm" variant="outline" asChild>
-            <Link href="/reportes">Otras fechas</Link>
+            <Link href="/estadisticas">Otras fechas</Link>
           </Button>
         </div>
       </div>

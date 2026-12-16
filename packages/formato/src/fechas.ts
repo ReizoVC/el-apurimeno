@@ -133,6 +133,18 @@ export function diaLargo(dia: Dia): string {
   return `${DIA_LARGO[fecha.getUTCDay()]} ${fecha.getUTCDate()} de ${MES_LARGO[fecha.getUTCMonth()]}`;
 }
 
+/** "2026-12-15" o "2026-12" → "diciembre". */
+export function nombreMes(diaOMes: string): string {
+  const nombre = MES_LARGO[Number(diaOMes.slice(5, 7)) - 1];
+  if (nombre === undefined) throw new RangeError(`Mes inválido: ${diaOMes}`);
+  return nombre;
+}
+
+/** Último día del mes de un día de Lima. */
+export function ultimoDelMes(dia: Dia): Dia {
+  return sumarDias(`${sumarDias(`${dia.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+}
+
 /** "8:05 p. m.", en hora de Lima. */
 export function hora12(valor: Date | string): string {
   const p = partes(instante(valor));

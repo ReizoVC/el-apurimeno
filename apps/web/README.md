@@ -1,7 +1,7 @@
 # web: Dashboard de El Apurimeño
 
 Panel del Administrador (Next.js 15, App Router, solo componentes de cliente). Consulta y administra contra
-`apps/server`: vista del día, reportes, habitaciones, clientes y precios especiales, usuarios y rangos,
+`apps/server`: vista del día, turnos, estadísticas, historial, habitaciones, clientes y precios especiales, usuarios y rangos,
 productos e inventario, configuración, métodos de pago, espejo en la nube, respaldos, auditoría, turnos,
 códigos de anulación y reimpresión. No tiene reglas de negocio propias:
 los tipos y esquemas vienen de `@apurimeno/contracts`, los componentes de `@apurimeno/ui`, y la vista previa
@@ -37,7 +37,7 @@ Mismo patrón que `apps/native` y `apps/cleaning`:
 | Vista general | `dashboard.access` | Hoy en tres números (vendido contra ayer a la misma hora, habitaciones ocupadas y pasadas de hora, caja abierta), de dónde vino el dinero (habitaciones y tienda, por método de pago) y las habitaciones por color. Debajo, el resumen de esta semana o este mes contra el periodo anterior a la misma altura: ventas por día o por semana, lo más vendido, clientes frecuentes y habitaciones más usadas, y la ganancia de la tienda (decisión 40: los clientes solo con `client_pricing.manage`, la ganancia solo con `inventory.manage`). Se refresca cada 30 s. Arriba, el aviso de la impresora (para quien tiene `pos.access` o `settings.manage`), solo si algo falla: `IMPRESORA_DISPOSITIVO` o `IMPRESORA_LOGO` con error al arrancar (con el motivo y qué corregir), sin impresora configurada, o la causa del último comprobante que no salió. |
 | Turnos | `reports.view` | Una tarjeta por turno y su registro: cierre, cobros y movimientos. Con `shifts.force_close`, también el cierre forzado. |
 | Historial | `client_pricing.manage` | Lo que pasó con una habitación o un cliente: estancias con todo lo que pagaron, ventas de tienda y cobros anulados por trabajador. |
-| Reportes | `reports.view` | Ventas y ocupación de un periodo. |
+| Estadísticas | `reports.view` | Qué días se vende más, comparación de dos meses, mejor y peor día, habitaciones más usadas, promedio por turno de cada cajero y formas de pago. |
 | Habitaciones | `rooms.manage` | Alta, edición, bloqueo con motivo (`rooms.maintenance`) y reactivación. |
 | Clientes y precios | `client_pricing.manage` | Búsqueda, alta y edición de clientes; precios especiales por habitación. |
 | Productos | `inventory.manage` | Pestaña Productos: alta y edición con sus dos precios, activar y desactivar, y entrada, salida y conteo de stock. Pestaña Categorías: crear, renombrar y eliminar. Pestaña Historial: los movimientos de stock. |
@@ -59,7 +59,7 @@ Mismo patrón que `apps/native` y `apps/cleaning`:
 - **Días de Lima:** los periodos se eligen en días (desde y hasta, ambos incluidos) y se envían al servidor
   como `[desde, hasta)` en UTC. Lima es UTC−5 todo el año, así que un día empieza a las 05:00 UTC. Hay atajos:
   Hoy, Ayer, Últimos 7 días y Este mes.
-- **Qué cuenta como venta:** Reportes lo explica arriba. Suma los cobros vigentes (ingresos, horas
+- **Qué cuenta como venta:** suma los cobros vigentes (ingresos, horas
   adicionales y tienda) emitidos en el periodo que siguen vigentes. Un cobro anulado queda fuera, y su
   compensatorio también. Los movimientos manuales de caja no son ventas. "Ingresos de hoy" en la vista
   general usa el mismo reporte.

@@ -87,6 +87,8 @@ export const RUTAS = {
   /** Los turnos de un periodo y el registro completo de uno (decisión 47). */
   reporteTurnos: "/reportes/turnos",
   registroTurno: "/reportes/turnos/:id",
+  /** Cuándo se vende más (decisión 49). */
+  estadisticas: "/reportes/estadisticas",
   reporteClientesYTienda: "/reportes/clientes-y-tienda",
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
@@ -857,6 +859,49 @@ export const ReporteOcupacionSchema = z
   })
   .strict();
 export type ReporteOcupacion = z.infer<typeof ReporteOcupacionSchema>;
+
+/** Periodo de las estadísticas, en UTC. Hasta un año (con margen para el bisiesto). */
+export const EstadisticasConsultaSchema = PeriodoConsultaSchema.refine(
+  (p) => Date.parse(p.hasta) - Date.parse(p.desde) <= 366 * 86_400_000,
+  { path: ["hasta"], message: "El periodo no puede pasar de un año." },
+);
+
+const DiaConTotalSchema = z.object({ dia: z.string(), total: CentimosSchema }).strict();
+
+/**
+ * Cuándo se vende más (decisión 49). Solo días de Lima terminados y desde el primer turno registrado: `desde` y `hasta`
+ * son los que de verdad se contaron, ambos incluidos, o null si no quedó ninguno. Los promedios son por día, y un
+ * promedio es null si en el periodo no hubo un día de esos.
+ */
+export const EstadisticasSchema = z
+  .object({
+    /** Día del primer turno de caja: antes no hay datos. null si nunca se abrió uno. */
+    primerDia: z.string().nullable(),
+    desde: z.string().nullable(),
+    hasta: z.string().nullable(),
+    total: CentimosSchema,
+    habitaciones: CentimosSchema,
+    tienda: CentimosSchema,
+    porDia: z.array(DiaConTotalSchema),
+    /** De lunes a domingo. */
+    porDiaSemana: z.array(CentimosSchema.nullable()).length(7),
+    /** null con un solo día o con todos iguales. */
+    mejorDia: DiaConTotalSchema.nullable(),
+    peorDia: DiaConTotalSchema.nullable(),
+    promedioFinDeSemana: CentimosSchema.nullable(),
+    promedioLaborables: CentimosSchema.nullable(),
+    /** Alquileres por día, con un decimal. */
+    entradasPorDia: z.number().nonnegative().nullable(),
+    /** Lo vendido por turno cerrado, en promedio. */
+    porCajero: z.array(
+      z.object({ nombre: TextoRequeridoSchema, turnos: z.number().int().positive(), promedio: CentimosSchema }).strict(),
+    ),
+    /** De la más usada a la menos usada, también las que no se usaron. */
+    porHabitacion: ReporteOcupacionSchema.shape.habitaciones,
+    porMetodoPago: z.array(z.object({ nombre: TextoRequeridoSchema, total: CentimosSchema }).strict()),
+  })
+  .strict();
+export type Estadisticas = z.infer<typeof EstadisticasSchema>;
 
 /**
  * Clientes frecuentes y ganancia de la tienda del periodo (decisión 40). `clientes`: los que tienen alquileres no

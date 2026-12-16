@@ -557,6 +557,17 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     lo devuelto por cada método de pago, las anulaciones y los movimientos manuales. Solo responde por un turno propio
     y ya cerrado: con la caja abierta revelaría el esperado y rompería el arqueo ciego (RN-34). Va en una ruta aparte
     para no cambiar la forma de `Turno`, que leen las apps anteriores.
+47. **Turnos en el Dashboard** (`GET /reportes/turnos`, `GET /reportes/turnos/:id`; `reports.view`). Pedido de la clienta,
+    que aprobó el diseño el 16/12/2026: una tarjeta por turno y su registro completo.
+    - Un turno pertenece al **día en que se abrió**, aunque cierre al día siguiente. Los que siguen abiertos desde antes
+      del periodo también salen, para que uno abandonado no se pierda de vista.
+    - **Habitaciones** cuenta los ingresos registrados en el turno, también los de "Paga después". El dinero de una deuda
+      cuenta en el turno que la cobra (decisión 44), así que los dos números pueden no corresponderse.
+    - **Vendido** sigue la regla del reporte de ventas: un cobro anulado deja de contar, aunque se anule en otro turno.
+      Por eso puede bajar después del cierre. El arqueo del turno no cambia.
+    - Con la caja abierta no se envía el cierre (RN-34), pero sí los cobros, que `reports.view` ya permitía ver.
+    - Los nombres de clientes solo salen con `client_pricing.manage` (decisión 32).
+    - **Compatibilidad:** rutas nuevas; las de reportes anteriores siguen igual.
 
 ## Decisiones pendientes que afectan el contrato
 

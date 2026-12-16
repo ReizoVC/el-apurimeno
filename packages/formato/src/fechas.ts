@@ -122,3 +122,27 @@ export function hace(valor: Date | string, ahora: Date = new Date()): string {
   if (horas < 48) return `hace ${horas} h${minutos % 60 === 0 ? "" : ` ${minutos % 60} min`}`;
   return `hace ${Math.floor(horas / 24)} días`;
 }
+
+const DIA_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-12-15" → "martes 15 de diciembre". */
+export function diaLargo(dia: Dia): string {
+  validarDia(dia);
+  const fecha = new Date(`${dia}T12:00:00.000Z`);
+  return `${DIA_LARGO[fecha.getUTCDay()]} ${fecha.getUTCDate()} de ${MES_LARGO[fecha.getUTCMonth()]}`;
+}
+
+/** "8:05 p. m.", en hora de Lima. */
+export function hora12(valor: Date | string): string {
+  const p = partes(instante(valor));
+  const h = Number(p.hour) % 24;
+  return `${h % 12 === 0 ? 12 : h % 12}:${p.minute} ${h < 12 ? "a. m." : "p. m."}`;
+}
+
+/** "mar 15 dic, 8:05 p. m.", en hora de Lima. */
+export function diaYHora(valor: Date | string): string {
+  const dia = diaLima(valor);
+  const [semana = "", numero = "", , mes = ""] = diaLargo(dia).split(" ");
+  return `${semana.slice(0, 3)} ${numero} ${mes.slice(0, 3)}, ${hora12(valor)}`;
+}

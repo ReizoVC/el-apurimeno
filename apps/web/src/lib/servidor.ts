@@ -22,8 +22,9 @@ import {
   RUTAS,
   RangoRespuestaSchema,
   ReimpresionRespuestaSchema,
-  ReporteArqueosSchema,
+  RegistroTurnoSchema,
   ReporteOcupacionSchema,
+  ReporteTurnosSchema,
   ReporteVentasSchema,
   ReporteClientesYTiendaSchema,
   ReposicionRespuestaSchema,
@@ -207,8 +208,10 @@ export const servidor = {
       `${RUTAS.reporteClientesYTienda}${query(p)}`,
       ReporteClientesYTiendaSchema,
     ),
-  reporteArqueos: (p: PeriodoConsulta) =>
-    llamar("GET", `${RUTAS.reporteArqueos}${query(p)}`, ReporteArqueosSchema),
+  reporteTurnos: (p: PeriodoConsulta) =>
+    llamar("GET", `${RUTAS.reporteTurnos}${query(p)}`, ReporteTurnosSchema),
+  registroTurno: (id: string) =>
+    llamar("GET", conId(RUTAS.registroTurno, id), RegistroTurnoSchema),
   reporteOcupacion: (p: PeriodoConsulta) =>
     llamar(
       "GET",

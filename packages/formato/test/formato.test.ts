@@ -6,12 +6,15 @@ import {
   cantidadConUnidad,
   diaLima,
   leerCantidad,
+  diaLargo,
+  diaYHora,
   diasEntre,
   duracion,
   fechaHora,
   fechaHoraCorta,
   hace,
   hora,
+  hora12,
   inicioDiaLima,
   leerSoles,
   nombreDia,
@@ -108,5 +111,17 @@ describe("Cantidades en milésimas (decisión 31 de contracts)", () => {
     expect(leerCantidad("1.2345", true)).toBeNull();
     expect(leerCantidad("-1", true)).toBeNull();
     expect(leerCantidad("", true)).toBeNull();
+  });
+});
+
+describe("fechas para leer", () => {
+  it("día largo y hora de 12 horas, en Lima", () => {
+    expect(diaLargo("2026-12-15")).toBe("martes 15 de diciembre");
+    expect(hora12("2026-12-16T01:05:00.000Z")).toBe("8:05 p. m.");
+    expect(hora12("2026-12-15T05:00:00.000Z")).toBe("12:00 a. m.");
+    expect(hora12("2026-12-15T17:30:00.000Z")).toBe("12:30 p. m.");
+    // 01:05 UTC del 16 todavía es el 15 en Lima.
+    expect(diaYHora("2026-12-16T01:05:00.000Z")).toBe("mar 15 dic, 8:05 p. m.");
+    expect(diaYHora("2026-12-16T13:00:00.000Z")).toBe("mié 16 dic, 8:00 a. m.");
   });
 });

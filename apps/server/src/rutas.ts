@@ -34,6 +34,8 @@ import {
   ReimpresionRespuestaSchema,
   ReporteArqueosSchema,
   ReporteOcupacionSchema,
+  ReporteTurnosSchema,
+  RegistroTurnoSchema,
   ReporteVentasSchema,
   ReporteClientesYTiendaSchema,
   ReposicionEntradaSchema,
@@ -76,6 +78,7 @@ import { generarCodigoServicio, type SecretoCodigos } from "./servicios/codigos.
 import { claveIdempotencia } from "./servicios/cobros.js";
 import { reimprimirTicketServicio } from "./servicios/comprobantes.js";
 import { creadorContexto } from "./servicios/contexto.js";
+import { registroTurnoServicio, reporteTurnosServicio } from "./servicios/registro-turnos.js";
 import { reporteArqueosServicio, reporteClientesYTiendaServicio, reporteOcupacionServicio, reporteVentasServicio } from "./servicios/reportes.js";
 import {
   conteoDeStock,
@@ -373,6 +376,14 @@ export function registrarRutas(
 
   app.get(RUTAS.reporteOcupacion, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
     ReporteOcupacionSchema.parse(await reporteOcupacionServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.reporteTurnos, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>
+    ReporteTurnosSchema.parse(await reporteTurnosServicio(ctx(request), validar(PeriodoConsultaSchema, request.query))),
+  );
+
+  app.get(RUTAS.registroTurno, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request: ConId) =>
+    RegistroTurnoSchema.parse(await registroTurnoServicio(ctx(request), request.params.id)),
   );
 
   app.get(RUTAS.reporteClientesYTienda, { config: { operacion: "CONSULTAR_REPORTES" } }, async (request) =>

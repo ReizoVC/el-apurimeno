@@ -1,6 +1,7 @@
 import type {
   Alquiler,
   Cliente,
+  FilaTurno,
   Habitacion,
   HoraAdicional,
   OrigenTicket,
@@ -12,6 +13,7 @@ import type {
   Ticket,
   Turno,
 } from "@apurimeno/contracts";
+import { MILESIMAS_POR_UNIDAD } from "@apurimeno/contracts";
 import { ZONA_NEGOCIO, diaLima } from "@apurimeno/formato";
 import { ms } from "./interno.js";
 
@@ -84,6 +86,30 @@ export function resumirArqueos(turnos: readonly Turno[]): ReporteArqueos {
     turnos: cerrados,
     diferenciaTotal: cerrados.reduce((suma, t) => suma + (t.diferencia ?? 0), 0),
     turnosConDiferencia: cerrados.filter((t) => t.diferencia !== null && t.diferencia !== 0).length,
+  };
+}
+
+/**
+ * Lo que se hizo en un turno (decisión 47 de contracts). `tickets` y `alquileres` son los registrados en él. Un ingreso
+ * sin cobrar cuenta como habitación aunque todavía no tenga ticket.
+ */
+export function resumirActividadTurno(
+  turnoId: string,
+  tickets: readonly Ticket[],
+  alquileres: readonly Pick<Alquiler, "turnoId" | "estado">[],
+): Pick<FilaTurno, "vendido" | "habitaciones" | "productos" | "anulaciones"> {
+  if (tickets.some((t) => t.turnoId !== turnoId) || alquileres.some((a) => a.turnoId !== turnoId)) {
+    throw new RangeError(`Hay datos que no son del turno ${turnoId}.`);
+  }
+  const vigentes = tickets.filter(esTicketVigente);
+  return {
+    vendido: vigentes.reduce((suma, t) => suma + t.total, 0),
+    habitaciones: alquileres.filter((a) => a.estado !== "ANULADO").length,
+    productos: vigentes
+      .flatMap((t) => t.lineas)
+      .filter((l) => l.tipo === "PRODUCTO")
+      .reduce((suma, l) => suma + Math.ceil(l.cantidad / MILESIMAS_POR_UNIDAD), 0),
+    anulaciones: tickets.filter((t) => t.tipo === "COMPENSATORIO").length,
   };
 }
 

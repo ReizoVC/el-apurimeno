@@ -82,6 +82,9 @@ export const RUTAS = {
   reporteVentas: "/reportes/ventas",
   reporteArqueos: "/reportes/arqueos",
   reporteOcupacion: "/reportes/ocupacion",
+  /** Los turnos de un periodo y el registro completo de uno (decisión 47). */
+  reporteTurnos: "/reportes/turnos",
+  registroTurno: "/reportes/turnos/:id",
   reporteClientesYTienda: "/reportes/clientes-y-tienda",
   // Limpieza (CU-15 a CU-17): lo que consume apps/cleaning.
   habitacionesPendientesLimpieza: "/habitaciones/pendientes-limpieza",
@@ -689,6 +692,61 @@ export const ReporteArqueosSchema = z
   })
   .strict();
 export type ReporteArqueos = z.infer<typeof ReporteArqueosSchema>;
+
+/** Un turno con lo que se hizo en él (decisión 47). */
+export const FilaTurnoSchema = z
+  .object({
+    turno: TurnoSchema,
+    cajeroNombre: TextoRequeridoSchema,
+    cerradoPorNombre: TextoRequeridoSchema.nullable(),
+    /** Cobros vigentes del turno: uno anulado después deja de contar, como en el reporte de ventas. */
+    vendido: CentimosSchema,
+    /** Ingresos registrados en el turno, también los que entraron sin pagar. Sin los anulados. */
+    habitaciones: z.number().int().nonnegative(),
+    /** Unidades vendidas. Una cantidad con decimales (2,5 m) cuenta hacia arriba. */
+    productos: z.number().int().nonnegative(),
+    /** Anulaciones hechas en el turno, también de cobros de otro turno. */
+    anulaciones: z.number().int().nonnegative(),
+  })
+  .strict();
+export type FilaTurno = z.infer<typeof FilaTurnoSchema>;
+
+/** Turnos abiertos en el periodo, más los que siguen sin cerrar desde antes. Del más nuevo al más antiguo. */
+export const ReporteTurnosSchema = z.array(FilaTurnoSchema);
+export type ReporteTurnos = z.infer<typeof ReporteTurnosSchema>;
+
+/**
+ * Todo lo que pasó en un turno (decisión 47). Los nombres de clientes van en null si quien consulta no puede ver el
+ * historial de alquileres. `cierre` va en null mientras la caja sigue abierta (RN-34).
+ */
+export const RegistroTurnoSchema = z
+  .object({
+    resumen: FilaTurnoSchema,
+    cierre: DetalleCierreSchema.nullable(),
+    /** Los emitidos en el turno, del más antiguo al más nuevo, con los compensatorios. */
+    tickets: z.array(TicketSchema),
+    /** Compensatorios de otro turno que anulan cobros de este. */
+    anulacionesPosteriores: z.array(TicketSchema),
+    movimientos: z.array(MovimientoCajaSchema),
+    /** Ingresos del turno que entraron sin pagar (decisión 44) y qué pasó con esa deuda. */
+    sinCobrar: z.array(
+      z
+        .object({
+          alquilerId: IdSchema,
+          monto: CentimosSchema,
+          registradaEn: FechaISOSchema,
+          estado: z.enum(["PENDIENTE", "COBRADA", "ANULADA"]),
+        })
+        .strict(),
+    ),
+    /** Habitación y cliente de cada alquiler que aparece en los tickets o en `sinCobrar`. */
+    alquileres: z.record(IdSchema, z.object({ habitacionNumero: TextoRequeridoSchema, clienteNombre: TextoRequeridoSchema.nullable() }).strict()),
+    /** Número de cada habitación que una venta de tienda tiene de referencia. */
+    numerosHabitacion: z.record(IdSchema, TextoRequeridoSchema),
+    nombresMetodoPago: z.record(IdSchema, TextoRequeridoSchema),
+  })
+  .strict();
+export type RegistroTurno = z.infer<typeof RegistroTurnoSchema>;
 
 /** Ocupación por habitación de los alquileres ingresados en el periodo (RF-48). No cuenta alquileres anulados. */
 export const ReporteOcupacionSchema = z

@@ -68,6 +68,12 @@ const SECCIONES: {
     grupo: "",
   },
   {
+    href: "/turnos",
+    etiqueta: "Turnos",
+    permiso: "reports.view",
+    grupo: "",
+  },
+  {
     href: "/reportes",
     etiqueta: "Reportes",
     permiso: "reports.view",
@@ -137,12 +143,6 @@ const SECCIONES: {
     href: "/auditoria",
     etiqueta: "Auditoría",
     permiso: "audit.view",
-    grupo: "Control",
-  },
-  {
-    href: "/turnos",
-    etiqueta: "Turnos abiertos",
-    permiso: "shifts.force_close",
     grupo: "Control",
   },
   {

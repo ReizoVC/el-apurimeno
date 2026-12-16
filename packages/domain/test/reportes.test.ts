@@ -8,6 +8,7 @@ import {
   cotizarVenta,
   diaLocal,
   pagoSinVuelto,
+  resumirActividadTurno,
   resumirArqueos,
   resumirOcupacion,
   resumirVentas,
@@ -131,5 +132,40 @@ describe("RF-48 · reporte de ocupación", () => {
       // Ingresos: ticket de a1 (S/ 40.00) + hora vigente de a2 (S/ 8.00); la hora anulada no suma.
       { habitacionId: "hab-205", numero: "205", alquileres: 2, horasVendidas: 19, ingresos: 4000 + 800 },
     ]);
+  });
+});
+
+describe("Actividad de un turno (decisión 47 de contracts)", () => {
+  const habitacion1 = cobro("INGRESO_ALQUILER", ingreso(3000), EFECTIVO.id, en("14:00"));
+  const tienda = cobro("VENTA_TIENDA", cotizarVenta([{ producto: producto(), cantidad: 2000 }, { producto: producto({ id: "cable", unidad: "METRO" }), cantidad: 1500 }], false), YAPE.id, en("15:00"), { numero: 2 });
+
+  it("suma lo vigente, cuenta también el ingreso sin cobrar y deja fuera lo anulado", () => {
+    const { original, compensatorio } = anularTicket(
+      {
+        ticket: cobro("INGRESO_ALQUILER", ingreso(5000), EFECTIVO.id, en("16:00"), { alquilerId: "alq-2", numero: 3 }),
+        motivo: "error",
+        numero: 4,
+        turno: turnoAbierto(),
+        usuario: { id: "admin-1", permisos: ["tickets.void"] },
+        autorizacion: null,
+      },
+      contexto(en("16:05")),
+    );
+    const alquileres = [
+      { turnoId: "turno-1", estado: "ABIERTO" as const },
+      { turnoId: "turno-1", estado: "CERRADO" as const },
+      { turnoId: "turno-1", estado: "ANULADO" as const },
+    ];
+    // 2 unidades + 1,5 m, que cuenta como 2.
+    expect(resumirActividadTurno("turno-1", [habitacion1, tienda, original, compensatorio], alquileres)).toEqual({
+      vendido: 3000 + tienda.total,
+      habitaciones: 2,
+      productos: 4,
+      anulaciones: 1,
+    });
+  });
+
+  it("rechaza datos de otro turno", () => {
+    expect(() => resumirActividadTurno("turno-2", [habitacion1], [])).toThrow(RangeError);
   });
 });

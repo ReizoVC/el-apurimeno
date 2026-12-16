@@ -1,325 +1,222 @@
 "use client";
 
-import { useState } from "react";
-import type { Turno } from "@apurimeno/contracts";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { FilaTurno } from "@apurimeno/contracts";
 import { Badge } from "@apurimeno/ui/components/badge";
 import { Button } from "@apurimeno/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@apurimeno/ui/components/card";
+import { Card, CardContent } from "@apurimeno/ui/components/card";
 import { Input } from "@apurimeno/ui/components/input";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@apurimeno/ui/components/table";
+  diaLargo,
+  diaLima,
+  diaYHora,
+  duracion,
+  periodoDeDias,
+  soles,
+  sumarDias,
+} from "@apurimeno/formato";
 import { Aviso, Campo, Encabezado } from "../../src/componentes/comunes";
-import { useSesion } from "../../src/componentes/Shell";
+import { EstadoCaja } from "../../src/componentes/EstadoCaja";
+import { hoyLima, type Dias } from "../../src/componentes/Periodo";
 import { useCarga } from "../../src/lib/carga";
-import { fechaHora, leerSoles, soles } from "@apurimeno/formato";
-import { nombresDeUsuarios } from "../../src/lib/nombres";
-import { mensajeDe, servidor } from "../../src/lib/servidor";
+import { servidor } from "../../src/lib/servidor";
 
-/** Horas que lleva abierto un turno, para detectar uno abandonado a simple vista. */
-function antiguedad(abiertoEn: string): string {
-  const minutos = Math.max(
-    0,
-    Math.floor((Date.now() - Date.parse(abiertoEn)) / 60_000),
+/** Cómo le fue a cada cajero y si cuadró su caja (decisión 47 de contracts). */
+export default function PaginaTurnos() {
+  return (
+    <Suspense>
+      <Turnos />
+    </Suspense>
   );
-  return minutos < 60
-    ? `${minutos} min`
-    : `${Math.floor(minutos / 60)} h ${minutos % 60} min`;
 }
 
-/**
- * Turnos abiertos y cierre forzado (CU-20; RF-43). El esperado de un turno abierto no se muestra (RN-34): se
- * conoce recién al cerrarlo. El propio turno no se fuerza; se cierra desde el POS con arqueo ciego.
- */
-export default function Turnos() {
-  const sesion = useSesion();
-  const datos = useCarga(async () => {
-    const [turnos, nombres] = await Promise.all([
-      servidor.turnosAbiertos(),
-      nombresDeUsuarios(sesion),
-    ]);
-    return { turnos, nombres };
-  }, [sesion]);
-  const [cerrando, setCerrando] = useState<Turno | null>(null);
-  const [resultado, setResultado] = useState<{
-    turno: Turno;
-    cajero: string;
-  } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const nombre = (id: string) => datos.datos?.nombres.get(id) ?? id;
+const PATRON_DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+function Turnos() {
+  const router = useRouter();
+  const parametros = useSearchParams();
+  const hoy = hoyLima();
+  const ayer = sumarDias(hoy, -1);
+  // Las fechas van en la dirección: al volver del registro de un turno se conservan.
+  const desdeUrl = parametros.get("desde") ?? "";
+  const hastaUrl = parametros.get("hasta") ?? "";
+  const enUrl =
+    PATRON_DIA.test(desdeUrl) &&
+    PATRON_DIA.test(hastaUrl) &&
+    desdeUrl <= hastaUrl;
+  const desde = enUrl ? desdeUrl : ayer;
+  const hasta = enUrl ? hastaUrl : hoy;
+
+  const atajos: { etiqueta: string; dias: Dias }[] = [
+    { etiqueta: "Hoy", dias: { desde: hoy, hasta: hoy } },
+    { etiqueta: "Ayer", dias: { desde: ayer, hasta: ayer } },
+    { etiqueta: "Últimos 2 días", dias: { desde: ayer, hasta: hoy } },
+  ];
+  const esActual = (d: Dias) => d.desde === desde && d.hasta === hasta;
+  const [eligiendo, setEligiendo] = useState(
+    () => !atajos.some((a) => esActual(a.dias)),
+  );
+  const datos = useCarga(
+    () => servidor.reporteTurnos(periodoDeDias(desde, hasta)),
+    [desde, hasta],
+  );
+  const ir = (d: Dias) =>
+    router.replace(`/turnos?desde=${d.desde}&hasta=${d.hasta}`);
+
+  const porDia = new Map<string, FilaTurno[]>();
+  for (const fila of datos.datos ?? []) {
+    const dia = diaLima(fila.turno.abiertoEn);
+    porDia.set(dia, [...(porDia.get(dia) ?? []), fila]);
+  }
+  const titulo = (dia: string) => {
+    const largo = diaLargo(dia);
+    if (dia === hoy) return `Hoy, ${largo}`;
+    if (dia === ayer) return `Ayer, ${largo}`;
+    return largo.charAt(0).toUpperCase() + largo.slice(1);
+  };
 
   return (
     <>
       <Encabezado
-        titulo="Turnos abiertos"
-        descripcion="Turnos de caja sin cerrar. Si un cajero se fue sin cerrar el suyo, ciérrelo aquí; queda marcado como forzado."
-      >
-        <Button variant="outline" onClick={() => void datos.recargar()}>
-          Actualizar
-        </Button>
-      </Encabezado>
-      {error !== null && (
-        <Aviso tipo="error" onCerrar={() => setError(null)}>
-          {error}
-        </Aviso>
-      )}
-      {datos.error !== null && <Aviso tipo="error">{datos.error}</Aviso>}
-      {resultado !== null && (
-        <ResultadoCierre {...resultado} onCerrar={() => setResultado(null)} />
-      )}
-      <div className="flex items-start gap-4">
-        <Card className="min-w-0 flex-1">
-          <CardContent className="pt-4">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cajero</TableHead>
-                  <TableHead>Abierto</TableHead>
-                  <TableHead>Hace</TableHead>
-                  <TableHead className="text-right">Efectivo inicial</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {datos.datos?.turnos.map((t) => {
-                  const propio = t.usuarioId === sesion.usuario.id;
-                  return (
-                    <TableRow key={t.id}>
-                      <TableCell className="font-medium">
-                        {nombre(t.usuarioId)}
-                        {propio && (
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            (su turno)
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>{fechaHora(t.abiertoEn)}</TableCell>
-                      <TableCell>{antiguedad(t.abiertoEn)}</TableCell>
-                      <TableCell className="text-right">
-                        {soles(t.efectivoInicial)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {propio ? (
-                          <span className="text-xs text-muted-foreground">
-                            Ciérrelo desde el POS
-                          </span>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setCerrando(t)}
-                          >
-                            Forzar cierre
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {datos.datos?.turnos.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-muted-foreground">
-                      No hay turnos abiertos.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-        {cerrando !== null && (
-          <FormularioCierre
-            key={cerrando.id}
-            turno={cerrando}
-            cajero={nombre(cerrando.usuarioId)}
-            onCancelar={() => setCerrando(null)}
-            onCerrado={(turno) => {
-              setResultado({ turno, cajero: nombre(turno.usuarioId) });
-              setCerrando(null);
-              setError(null);
-              void datos.recargar();
+        titulo="Turnos"
+        descripcion="Cómo le fue a cada cajero y si cuadró su caja"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {atajos.map((a) => (
+          <Button
+            key={a.etiqueta}
+            variant={!eligiendo && esActual(a.dias) ? "default" : "outline"}
+            onClick={() => {
+              setEligiendo(false);
+              ir(a.dias);
             }}
-            onError={setError}
-          />
-        )}
+          >
+            {a.etiqueta}
+          </Button>
+        ))}
+        <Button
+          variant={eligiendo ? "default" : "outline"}
+          onClick={() => setEligiendo(true)}
+        >
+          Elegir fechas
+        </Button>
       </div>
+      {eligiendo && <ElegirFechas valor={{ desde, hasta }} onCambio={ir} />}
+      {datos.error !== null && <Aviso tipo="error">{datos.error}</Aviso>}
+      {datos.cargando && datos.datos === null && (
+        <p className="text-sm text-muted-foreground">Cargando…</p>
+      )}
+      {datos.datos?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Nadie abrió caja en esas fechas.
+        </p>
+      )}
+      {[...porDia].map(([dia, filas]) => (
+        <section key={dia} className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{titulo(dia)}</h2>
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {filas.map((f) => (
+              <TarjetaTurno
+                key={f.turno.id}
+                fila={f}
+                enlace={`/turnos/registro?id=${encodeURIComponent(f.turno.id)}&desde=${desde}&hasta=${hasta}`}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </>
   );
 }
 
-function FormularioCierre({
-  turno,
-  cajero,
-  onCancelar,
-  onCerrado,
-  onError,
+function ElegirFechas({
+  valor,
+  onCambio,
 }: {
-  turno: Turno;
-  cajero: string;
-  onCancelar: () => void;
-  onCerrado: (t: Turno) => void;
-  onError: (texto: string) => void;
+  valor: Dias;
+  onCambio: (dias: Dias) => void;
 }) {
-  const [contar, setContar] = useState(false);
-  const [contado, setContado] = useState("");
-  const [comentario, setComentario] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const centimos = contar ? leerSoles(contado) : null;
-  const valido = !contar || centimos !== null;
-
-  const cerrar = async () => {
-    setEnviando(true);
-    try {
-      onCerrado(
-        await servidor.forzarCierre(turno.id, {
-          efectivoContado: contar ? centimos : null,
-          comentario: comentario.trim() === "" ? null : comentario.trim(),
-        }),
-      );
-    } catch (e) {
-      onError(mensajeDe(e));
-    } finally {
-      setEnviando(false);
-    }
-  };
-
+  const [desde, setDesde] = useState(valor.desde);
+  const [hasta, setHasta] = useState(valor.hasta);
   return (
-    <Card className="w-96 shrink-0">
-      <CardHeader>
-        <CardTitle>Forzar cierre del turno de {cajero}</CardTitle>
-        <CardDescription>
-          Abierto el {fechaHora(turno.abiertoEn)}. Desde el cierre, {cajero} no
-          puede cobrar hasta abrir otro turno.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={contar}
-            onChange={(e) => setContar(e.target.checked)}
-          />
-          <span>
-            Conté el efectivo del cajón
-            <span className="block text-xs text-muted-foreground">
-              Si lo cuenta, queda registrada la diferencia; si no, solo el
-              efectivo esperado.
-            </span>
-          </span>
-        </label>
-        {contar && (
-          <Campo etiqueta="Efectivo contado (S/)">
-            <Input
-              inputMode="decimal"
-              autoFocus
-              value={contado}
-              onChange={(e) => setContado(e.target.value)}
-            />
-          </Campo>
-        )}
-        <Campo
-          etiqueta="Comentario (opcional)"
-          ayuda="Por ejemplo, por qué quedó abierto."
-        >
-          <Input
-            value={comentario}
-            onChange={(e) => setComentario(e.target.value)}
-          />
-        </Campo>
-      </CardContent>
-      <CardFooter className="gap-2">
-        <Button
-          variant="destructive"
-          disabled={!valido || enviando}
-          onClick={() => void cerrar()}
-        >
-          {enviando ? "Cerrando…" : "Forzar cierre"}
-        </Button>
-        <Button variant="ghost" onClick={onCancelar}>
-          Cancelar
-        </Button>
-      </CardFooter>
-    </Card>
+    <div className="flex flex-wrap items-end gap-3">
+      <Campo etiqueta="Desde">
+        <Input
+          type="date"
+          value={desde}
+          onChange={(e) => setDesde(e.target.value)}
+        />
+      </Campo>
+      <Campo etiqueta="Hasta">
+        <Input
+          type="date"
+          value={hasta}
+          onChange={(e) => setHasta(e.target.value)}
+        />
+      </Campo>
+      <Button
+        disabled={desde === "" || hasta === "" || desde > hasta}
+        onClick={() => onCambio({ desde, hasta })}
+      >
+        Ver
+      </Button>
+    </div>
   );
 }
 
-/** Resultado del cierre: aquí sí se ve el esperado, porque el turno ya está cerrado. */
-function ResultadoCierre({
-  turno,
-  cajero,
-  onCerrar,
-}: {
-  turno: Turno;
-  cajero: string;
-  onCerrar: () => void;
-}) {
-  const diferencia = turno.diferencia;
+function Linea({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="text-muted-foreground">{etiqueta}</span>
+      <span>{valor}</span>
+    </div>
+  );
+}
+
+function TarjetaTurno({ fila, enlace }: { fila: FilaTurno; enlace: string }) {
+  const { turno } = fila;
+  const abierto = turno.estado === "ABIERTO";
   return (
     <Card>
-      <CardHeader className="flex-row items-start justify-between">
-        <div>
-          <CardTitle className="text-base">
-            Turno de {cajero} cerrado de forma forzada
-          </CardTitle>
-          <CardDescription>
-            {turno.cerradoEn !== null && fechaHora(turno.cerradoEn)}
-          </CardDescription>
+      <CardContent className="flex flex-col gap-3 p-5 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-base font-semibold">{fila.cajeroNombre}</h3>
+          <Badge
+            variant={abierto ? "default" : "secondary"}
+            className={abierto ? "bg-sky-600 text-white" : ""}
+          >
+            {abierto ? "En turno" : "Finalizado"}
+          </Badge>
         </div>
-        <Button variant="ghost" size="sm" onClick={onCerrar}>
-          Cerrar
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-wrap gap-8 text-sm">
-        <div>
-          <div className="text-muted-foreground">Efectivo esperado</div>
-          <div className="text-lg font-semibold">
-            {turno.efectivoEsperado === null
-              ? "—"
-              : soles(turno.efectivoEsperado)}
-          </div>
+        <div className="flex flex-col gap-1">
+          <Linea etiqueta="Entró" valor={diaYHora(turno.abiertoEn)} />
+          <Linea
+            etiqueta="Salió"
+            valor={
+              turno.cerradoEn === null
+                ? `Todavía no, lleva ${duracion(Date.now() - Date.parse(turno.abiertoEn))}`
+                : diaYHora(turno.cerradoEn)
+            }
+          />
         </div>
-        <div>
-          <div className="text-muted-foreground">Efectivo contado</div>
-          <div className="text-lg font-semibold">
-            {turno.efectivoContado === null
-              ? "No se contó"
-              : soles(turno.efectivoContado)}
-          </div>
+        <div className="border-t pt-3">
+          <p className="text-muted-foreground">Vendido</p>
+          <p className="text-3xl font-bold tabular-nums">
+            {soles(fila.vendido)}
+          </p>
         </div>
-        <div>
-          <div className="text-muted-foreground">Diferencia</div>
-          <div className="text-lg font-semibold">
-            {diferencia === null ? (
-              "—"
-            ) : diferencia === 0 ? (
-              <Badge className="bg-emerald-600 text-white">Cuadra</Badge>
-            ) : (
-              <Badge variant="destructive">
-                {diferencia < 0 ? "Faltan" : "Sobran"}{" "}
-                {soles(Math.abs(diferencia))}
-              </Badge>
-            )}
-          </div>
+        <div className="flex flex-col gap-1">
+          <Linea etiqueta="Habitaciones" valor={String(fila.habitaciones)} />
+          <Linea etiqueta="Productos" valor={String(fila.productos)} />
         </div>
-        {turno.comentarioCierre !== null && (
-          <div>
-            <div className="text-muted-foreground">Comentario</div>
-            <div>{turno.comentarioCierre}</div>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-3 border-t pt-3">
+          <EstadoCaja turno={turno} />
+          <Button variant="outline" size="sm" asChild>
+            <Link href={enlace}>Ver registro</Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

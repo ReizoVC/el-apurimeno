@@ -120,7 +120,7 @@ El dominio de este proyecto es la operación de un establecimiento de hospedaje 
 
 ### 4.2 Naturaleza del negocio
 
-El Apurimeño es un negocio familiar, formalmente registrado, de operación continua (24 horas, todos los días), cuya actividad principal es el alquiler de habitaciones por bloques de horas. Es un negocio de alta rotación (cada habitación puede recibir varios clientes al día) y de cobro inmediato (no existe la noción de crédito o cuenta por cobrar: todo se paga en el momento). La confianza operativa recae hoy casi enteramente en el criterio del personal de turno y en la memoria y buen juicio de la propietaria para las decisiones comerciales no estandarizadas (precios especiales, tolerancia con ciertos clientes).
+El Apurimeño es un negocio familiar, formalmente registrado, de operación continua (24 horas, todos los días), cuya actividad principal es el alquiler de habitaciones por bloques de horas. Es un negocio de alta rotación (cada habitación puede recibir varios clientes al día) y de cobro inmediato (todo se paga en el momento, salvo la habitación que se entrega con "Paga después" y queda como deuda del cliente; decisión 44 de `packages/contracts/README.md`). La confianza operativa recae hoy casi enteramente en el criterio del personal de turno y en la memoria y buen juicio de la propietaria para las decisiones comerciales no estandarizadas (precios especiales, tolerancia con ciertos clientes).
 
 ### 4.3 Modelo operativo actual
 

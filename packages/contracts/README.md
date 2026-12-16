@@ -534,6 +534,19 @@ Estos puntos requirieron interpretar el SRS. Si alguno es incorrecto, se corrige
     datos. La cotización sigue aceptando `clienteId: null`, porque el precio se ve antes de identificar al cliente. La
     venta de la tienda no pide cliente. Los alquileres anteriores sin cliente no cambian. **Compatibilidad:** sin
     cambios de esquema; un POS anterior muestra el mensaje del servidor al cobrar.
+44. **Deudas de habitación: "Paga después"** (`POST /alquileres/sin-cobrar`, `GET /deudas`, `POST /deudas/:id/cobro`,
+    `POST /deudas/:id/anulacion`; cambia el "todo se paga en el momento" de SRS §4.2). Pedido de la clienta el
+    15/12/2026: a veces entra una persona y paga la pareja que llega después. Decisiones de Reizo:
+    - **Cualquier cajero** puede dejar entrar sin cobrar (`rentals.checkin`). Queda auditado quién, a qué cliente y
+      cuánto. Un cliente vetado no puede usarlo, ni con código.
+    - **Si sale y nadie pagó, queda como deuda** a nombre del cliente. La salida exige un motivo (`motivoDeuda`, o el
+      de la salida sin pago si además hay sobretiempo). Cuando vuelve, el POS avisa cuánto debe, sin impedirle entrar.
+    - **El ticket se emite al cobrar**, con lo cotizado al ingresar y en el turno de quien cobra: la venta y el arqueo
+      son del día y la caja en que entró el dinero. Se cobra completa, también después de la salida.
+    - Solo entran la habitación y las horas pagadas al ingresar. Los productos y las horas que se agregan después se
+      cobran en el momento.
+    - **Anular una deuda** pide `tickets.void` y motivo, y no cambia el alquiler.
+    - **Compatibilidad:** tabla nueva `DeudaAlquiler` y rutas nuevas; ninguna respuesta anterior cambia de forma.
 
 ## Decisiones pendientes que afectan el contrato
 

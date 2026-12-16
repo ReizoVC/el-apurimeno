@@ -146,6 +146,12 @@ const SECCIONES: {
     grupo: "Control",
   },
   {
+    href: "/deudas",
+    etiqueta: "Deudas",
+    permiso: "tickets.void",
+    grupo: "Control",
+  },
+  {
     href: "/codigos-autorizacion",
     etiqueta: "Códigos de autorización",
     permiso: "tickets.void",

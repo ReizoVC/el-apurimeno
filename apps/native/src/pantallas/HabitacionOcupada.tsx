@@ -3,6 +3,7 @@ import type {
   AjusteEntrada,
   AlquilerEnTablero,
   CotizacionHoraAdicionalRespuesta,
+  Deuda,
   Habitacion,
   MetodoPago,
   OrigenTicket,
@@ -26,6 +27,7 @@ import { TituloHabitacion } from "../componentes/TituloHabitacion";
 import { Aviso } from "../componentes/Aviso";
 import { Campo } from "../componentes/Campo";
 import { ESTADO_TEMPORAL } from "../componentes/estados";
+import { CobrarDeuda } from "../componentes/Deudas";
 import { BotonCobrar } from "../componentes/BotonCobrar";
 import { SelectorPago } from "../componentes/SelectorPago";
 import { duracion, hora, soles } from "@apurimeno/formato";
@@ -43,6 +45,8 @@ const ORIGEN: Record<OrigenTicket, string> = {
 interface Props {
   habitacion: Habitacion;
   ocupacion: AlquilerEnTablero;
+  /** Lo que se debe por esta habitación, si entró sin pagar (decisión 44 de contracts). */
+  deuda: Deuda | null;
   sesion: Sesion;
   metodos: readonly MetodoPago[];
   onTerminado: (mensaje: string) => void;
@@ -51,7 +55,7 @@ interface Props {
   onCerrar: () => void;
 }
 
-type Vista = "resumen" | "hora" | "salida" | "anular";
+type Vista = "resumen" | "hora" | "salida" | "anular" | "deuda";
 
 /**
  * Habitación ocupada: estado temporal en vivo (RN-11) y las tres acciones del cajero sobre el alquiler: cobrar
@@ -60,6 +64,7 @@ type Vista = "resumen" | "hora" | "salida" | "anular";
 export function HabitacionOcupada({
   habitacion,
   ocupacion,
+  deuda,
   sesion,
   metodos,
   onTerminado,
@@ -98,23 +103,39 @@ export function HabitacionOcupada({
         <>
           <CardContent className="flex flex-col gap-2 text-sm">
             <ClienteOcupante alquilerId={alquiler.id} />
+            {deuda !== null && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-red-700 bg-red-50 p-3 text-red-900">
+                <span className="text-base font-semibold">
+                  Debe {soles(deuda.monto)}
+                </span>
+                <Button size="sm" onClick={() => setVista("deuda")}>
+                  Cobrar
+                </Button>
+              </div>
+            )}
             {temporal === "EN_SOBRETIEMPO" && (
               <Aviso tipo="error">
                 Sobretiempo: cobre una hora adicional o registre la salida sin
                 pago (RN-12).
               </Aviso>
             )}
-            <ListaTickets
-              tickets={tickets}
-              puedeReimprimir={tienePermiso(sesion, "tickets.reprint")}
-            />
+            {tickets.length > 0 && (
+              <ListaTickets
+                tickets={tickets}
+                puedeReimprimir={tienePermiso(sesion, "tickets.reprint")}
+              />
+            )}
           </CardContent>
           <CardFooter className="grid grid-cols-2 gap-2">
             <Button onClick={() => setVista("hora")}>Hora adicional</Button>
             <Button variant="secondary" onClick={() => setVista("salida")}>
               Dar salida
             </Button>
-            <Button variant="outline" onClick={() => setVista("anular")}>
+            <Button
+              variant="outline"
+              disabled={tickets.length === 0}
+              onClick={() => setVista("anular")}
+            >
               Anular un cobro
             </Button>
             <Button variant="ghost" onClick={onCerrar}>
@@ -122,6 +143,16 @@ export function HabitacionOcupada({
             </Button>
           </CardFooter>
         </>
+      )}
+      {vista === "deuda" && deuda !== null && (
+        <CardContent>
+          <CobrarDeuda
+            deuda={deuda}
+            metodos={metodos}
+            onCobrada={onTerminado}
+            onVolver={() => setVista("resumen")}
+          />
+        </CardContent>
       )}
       {vista === "hora" && (
         <HoraAdicional
@@ -140,6 +171,8 @@ export function HabitacionOcupada({
         <Salida
           alquilerId={alquiler.id}
           enSobretiempo={temporal === "EN_SOBRETIEMPO"}
+          deuda={deuda}
+          onCobrarDeuda={() => setVista("deuda")}
           onTerminado={() =>
             onTerminado(
               `Salida registrada: la habitación ${habitacion.numero} queda por limpiar.`,
@@ -397,16 +430,21 @@ function HoraAdicional({
 /**
  * CU-06: salida normal. Si el alquiler está en sobretiempo, el servidor la rechaza (OVERTIME_UNRESOLVED, RN-12):
  * se cobra la hora adicional o se registra la salida sin pago con motivo obligatorio (CU-07).
+ * Si nadie pagó la habitación, también pide el motivo y la deuda queda a nombre del cliente (decisión 44 de contracts).
  */
 function Salida({
   alquilerId,
   enSobretiempo,
+  deuda,
+  onCobrarDeuda,
   onTerminado,
   onCobrarHora,
   onVolver,
 }: {
   alquilerId: string;
   enSobretiempo: boolean;
+  deuda: Deuda | null;
+  onCobrarDeuda: () => void;
   onTerminado: () => void;
   onCobrarHora: () => void;
   onVolver: () => void;
@@ -416,12 +454,18 @@ function Salida({
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  const pideMotivo = sinPago || deuda !== null;
+
   const registrar = async () => {
     setEnviando(true);
     setError(null);
     try {
       if (sinPago) await servidor.registrarSalidaSinPago(alquilerId, motivo);
-      else await servidor.registrarSalida(alquilerId);
+      else
+        await servidor.registrarSalida(
+          alquilerId,
+          deuda === null ? null : motivo,
+        );
       onTerminado();
     } catch (e) {
       if (e instanceof ErrorApi && e.codigo === "OVERTIME_UNRESOLVED")
@@ -436,40 +480,54 @@ function Salida({
     <>
       <CardContent className="flex flex-col gap-3 text-sm">
         {error !== null && <Aviso tipo="error">{error}</Aviso>}
-        {!sinPago ? (
-          <p>La habitación quedará pendiente de limpieza.</p>
-        ) : (
+        {!sinPago && <p>La habitación quedará pendiente de limpieza.</p>}
+        {sinPago && (
+          <p>
+            El cliente se retira en sobretiempo sin pagar la hora adicional.
+            Queda registrado con su motivo.
+          </p>
+        )}
+        {deuda !== null && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-red-700 bg-red-50 p-3 text-red-900">
+            <span>
+              Nadie pagó la habitación. Si sale así, quedan {soles(deuda.monto)}{" "}
+              como deuda del cliente.
+            </span>
+            <Button size="sm" onClick={onCobrarDeuda}>
+              Cobrar
+            </Button>
+          </div>
+        )}
+        {pideMotivo && (
           <>
-            <p>
-              El cliente se retira en sobretiempo sin pagar la hora adicional.
-              Queda registrado con su motivo.
-            </p>
             <Campo etiqueta="Motivo (obligatorio)">
               <Input
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
               />
             </Campo>
-            <Button
-              variant="link"
-              className="self-start px-0"
-              onClick={onCobrarHora}
-            >
-              Mejor cobrar la hora adicional…
-            </Button>
+            {sinPago && (
+              <Button
+                variant="link"
+                className="self-start px-0"
+                onClick={onCobrarHora}
+              >
+                Mejor cobrar la hora adicional…
+              </Button>
+            )}
           </>
         )}
       </CardContent>
       <CardFooter className="flex gap-2">
         <Button
           className="flex-1"
-          variant={sinPago ? "destructive" : "default"}
-          disabled={enviando || (sinPago && motivo.trim() === "")}
+          variant={pideMotivo ? "destructive" : "default"}
+          disabled={enviando || (pideMotivo && motivo.trim() === "")}
           onClick={() => void registrar()}
         >
           {enviando
             ? "Registrando…"
-            : sinPago
+            : pideMotivo
               ? "Registrar salida sin pago"
               : "Registrar salida"}
         </Button>

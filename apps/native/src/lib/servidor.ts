@@ -6,6 +6,7 @@ import {
   ClienteSchema,
   CotizacionHoraAdicionalRespuestaSchema,
   CotizacionIngresoRespuestaSchema,
+  DeudaSchema,
   EstadoImpresoraSchema,
   LoginRespuestaSchema,
   MetodoPagoSchema,
@@ -14,21 +15,25 @@ import {
   RUTAS,
   RegistrarHoraAdicionalRespuestaSchema,
   RegistrarIngresoRespuestaSchema,
+  RegistrarIngresoSinCobrarRespuestaSchema,
   RegistrarVentaRespuestaSchema,
   ReimpresionRespuestaSchema,
   RespuestaErrorSchema,
   SaludRespuestaSchema,
   SalidaRespuestaSchema,
   TableroSchema,
+  TicketSchema,
   TurnoActualRespuestaSchema,
   TurnoRespuestaSchema,
   type AnularTicketEntrada,
   type CerrarTurnoEntrada,
   type ClienteEntrada,
+  type CobrarDeudaEntrada,
   type CotizarIngresoEntrada,
   type MovimientoCajaEntrada,
   type RegistrarHoraAdicionalEntrada,
   type RegistrarIngresoEntrada,
+  type RegistrarIngresoSinCobrarEntrada,
   type RegistrarVentaEntrada,
 } from "@apurimeno/contracts";
 import {
@@ -197,6 +202,22 @@ export const servidor = {
       cuerpo: entrada,
       claveIdempotencia: clave,
     }),
+  registrarIngresoSinCobrar: (
+    entrada: RegistrarIngresoSinCobrarEntrada,
+    clave: string,
+  ) =>
+    llamar(
+      "POST",
+      RUTAS.registrarIngresoSinCobrar,
+      RegistrarIngresoSinCobrarRespuestaSchema,
+      { cuerpo: entrada, claveIdempotencia: clave },
+    ),
+  deudas: () => llamar("GET", RUTAS.deudas, DeudaSchema.array()),
+  cobrarDeuda: (id: string, entrada: CobrarDeudaEntrada, clave: string) =>
+    llamar("POST", conId(RUTAS.cobrarDeuda, id), TicketSchema, {
+      cuerpo: entrada,
+      claveIdempotencia: clave,
+    }),
   cotizarHoraAdicional: (alquilerId: string, horas = 1) =>
     llamar(
       "GET",
@@ -223,12 +244,12 @@ export const servidor = {
       conId(RUTAS.clienteDeAlquiler, alquilerId),
       ClienteDeAlquilerRespuestaSchema,
     ),
-  registrarSalida: (alquilerId: string) =>
+  registrarSalida: (alquilerId: string, motivoDeuda: string | null) =>
     llamar(
       "POST",
       conId(RUTAS.registrarSalida, alquilerId),
       SalidaRespuestaSchema,
-      { cuerpo: {} },
+      { cuerpo: { motivoDeuda } },
     ),
   registrarSalidaSinPago: (alquilerId: string, motivo: string) =>
     llamar(

@@ -164,6 +164,16 @@ enum AccionAuditoria {
   CLIENTE_VETO_RETIRADO
   INGRESO_CLIENTE_VETADO_AUTORIZADO
   CLIENTE_ELIMINADO
+  DEUDA_REGISTRADA
+  DEUDA_COBRADA
+  DEUDA_ANULADA
+}
+
+/// Decisión 44.
+enum EstadoDeuda {
+  PENDIENTE
+  COBRADA
+  ANULADA
 }
 
 enum TipoEntidadAuditada {
@@ -257,6 +267,7 @@ model Alquiler {
   cerradoPor     Usuario?        @relation("AlquilerCerradoPor", fields: [cerradoPorId], references: [id])
   horasAdicionales HoraAdicional[]
   tickets        Ticket[]
+  deuda          DeudaAlquiler?
 
   // Un solo alquiler ABIERTO por habitación, garantizado por la base de datos (RN-27, RF-58, T-15).
   @@unique([habitacionId], map: "Alquiler_habitacionId_abierto_key", where: { estado: "ABIERTO" })
@@ -308,8 +319,33 @@ model Ticket {
   movimientosInventario MovimientoInventario[]
   codigoAutorizacion   CodigoAutorizacion?
   trabajosImpresion    TrabajoImpresion[]
+  deudaCobrada         DeudaAlquiler?
 
   @@index([turnoId])
+}
+
+/// Decisión 44: habitación entregada sin cobrar. El ticket se emite al cobrarla.
+model DeudaAlquiler {
+  id                String      @id
+  alquilerId        String      @unique
+  estado            EstadoDeuda
+  monto             Int
+  /// Lo cotizado al ingresar (líneas y ajuste): el ticket del cobro sale de aquí.
+  lineas            Json
+  ajustePuntual     Json?
+  registradaPorId   String
+  registradaEn      DateTime
+  /// Por qué el cliente salió sin pagar.
+  motivoSalida      String?
+  ticketId          String?     @unique
+  /// Clave de idempotencia del ingreso (RF-59).
+  claveIdempotencia String      @unique
+
+  alquiler      Alquiler @relation(fields: [alquilerId], references: [id])
+  ticket        Ticket?  @relation(fields: [ticketId], references: [id])
+  registradaPor Usuario  @relation("DeudaRegistradaPor", fields: [registradaPorId], references: [id])
+
+  @@index([estado])
 }
 
 model LineaTicket {
@@ -457,6 +493,7 @@ model Usuario {
   alquileresCerrados        Alquiler[]              @relation("AlquilerCerradoPor")
   horasAdicionales          HoraAdicional[]         @relation("HoraAdicionalCreadaPor")
   tickets                   Ticket[]                @relation("TicketCreadoPor")
+  deudasRegistradas         DeudaAlquiler[]         @relation("DeudaRegistradaPor")
   movimientosCaja           MovimientoCaja[]        @relation("MovimientoCajaCreadoPor")
   movimientosInventario     MovimientoInventario[]  @relation("MovimientoInventarioCreadoPor")
   preciosEspeciales         PrecioEspecialCliente[] @relation("PrecioEspecialCreadoPor")

@@ -4,6 +4,8 @@ import { Button } from "@apurimeno/ui/components/button";
 import { soles } from "@apurimeno/formato";
 
 interface Props {
+  /** Para no confundirlo con otro cobro en la misma pantalla, p. ej. "Cobrar deuda". */
+  etiqueta?: string;
   total: number;
   pago: PagoEntrada | null;
   metodos: readonly MetodoPago[];
@@ -19,6 +21,7 @@ interface Props {
  * vuelve al botón.
  */
 export function BotonCobrar({
+  etiqueta = "Cobrar",
   total,
   pago,
   metodos,
@@ -37,7 +40,7 @@ export function BotonCobrar({
         disabled={pago === null || deshabilitado || enviando}
         onClick={() => setConfirmando(true)}
       >
-        {`Cobrar ${soles(total)}`}
+        {`${etiqueta} ${soles(total)}`}
       </Button>
     );
   }

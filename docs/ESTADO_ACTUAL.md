@@ -119,7 +119,8 @@ El 08/11/2026 la propietaria decidió preparar el sistema para sus otros dos neg
 | 9 | Reportes de inventario | Pendiente |
 
 Tras la etapa 4 se puede cargar el hospedaje con datos reales y empezar su piloto. Tras la 6 se puede activar un
-segundo negocio. Fuera del plan: crédito a clientes, precios mayoristas y SUNAT, que espera la respuesta del contador.
+segundo negocio. Fuera del plan: crédito en la tienda (las deudas de
+habitación sí existen, decisión 44 de contracts), precios mayoristas y SUNAT, que espera la respuesta del contador.
 
 ## Decisiones que necesitan tu respuesta
 

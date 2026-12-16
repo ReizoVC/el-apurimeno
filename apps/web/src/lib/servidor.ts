@@ -14,6 +14,7 @@ import {
   MetodoPagoRespuestaSchema,
   MovimientoHistorialSchema,
   DetalleAlquilerSchema,
+  DeudaSchema,
   FilaHistorialAlquilerSchema,
   MovimientoStockRespuestaSchema,
   PrecioEspecialRespuestaSchema,
@@ -183,6 +184,9 @@ export const servidor = {
     ),
 
   // Vista general
+  deudas: () => llamar("GET", RUTAS.deudas, DeudaSchema.array()),
+  anularDeuda: (id: string, motivo: string) =>
+    llamar("POST", conId(RUTAS.anularDeuda, id), SIN_CUERPO, { motivo }),
   tablero: () => llamar("GET", RUTAS.tablero, TableroSchema),
   turnosAbiertos: () =>
     llamar("GET", RUTAS.turnosAbiertos, TurnoRespuestaSchema.array()),

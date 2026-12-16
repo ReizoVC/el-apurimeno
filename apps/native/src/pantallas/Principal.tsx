@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  Deuda,
   MetodoPago,
   Tablero as TableroApi,
   Turno,
@@ -13,12 +14,13 @@ import {
 } from "@apurimeno/ui/components/card";
 import { Aviso } from "../componentes/Aviso";
 import { TituloHabitacion } from "../componentes/TituloHabitacion";
+import { ListaDeudas } from "../componentes/Deudas";
 import { AvisoImpresora } from "../componentes/AvisoImpresora";
 import { ESTADO_HABITACION } from "../componentes/estados";
 import { fechaHoraCorta } from "@apurimeno/formato";
 import { sincronizarReloj } from "../lib/reloj";
 import { mensajeDe, servidor } from "../lib/servidor";
-import { borrarSesion, type Sesion } from "../lib/sesion";
+import { borrarSesion, tienePermiso, type Sesion } from "../lib/sesion";
 import { AbrirTurno, Caja, ResultadoCierre } from "./Caja";
 import { HabitacionOcupada } from "./HabitacionOcupada";
 import { Ingreso } from "./Ingreso";
@@ -34,11 +36,12 @@ interface Props {
   onSalir: () => void;
 }
 
-type Pestana = "habitaciones" | "tienda" | "caja";
+type Pestana = "habitaciones" | "tienda" | "deudas" | "caja";
 
 const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: "habitaciones", etiqueta: "Habitaciones" },
   { id: "tienda", etiqueta: "Tienda" },
+  { id: "deudas", etiqueta: "Deudas" },
   { id: "caja", etiqueta: "Caja" },
 ];
 
@@ -54,6 +57,8 @@ type EstadoTurno =
  */
 export function Principal({ sesion, onSalir }: Props) {
   const [tablero, setTablero] = useState<TableroApi | null>(null);
+  /** Habitaciones que entraron sin pagar (decisión 44 de contracts). Se recargan con el tablero. */
+  const [deudas, setDeudas] = useState<Deuda[]>([]);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [metodos, setMetodos] = useState<MetodoPago[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -68,6 +73,8 @@ export function Principal({ sesion, onSalir }: Props) {
   const [carritoIngreso, setCarritoIngreso] = useState<CarritoProductos>(
     new Map(),
   );
+
+  const veDeudas = tienePermiso(sesion, "rentals.checkin");
 
   const cargarTablero = useCallback(async () => {
     try {
@@ -85,13 +92,17 @@ export function Principal({ sesion, onSalir }: Props) {
               ? previo
               : { tipo: "sin-turno", aviso: null },
       );
-      const t = await servidor.tablero();
+      const [t, d] = await Promise.all([
+        servidor.tablero(),
+        veDeudas ? servidor.deudas() : [],
+      ]);
+      setDeudas(d);
       sincronizarReloj(t.ahora);
       setTablero(t);
     } catch (error) {
       setAviso(mensajeDe(error));
     }
-  }, []);
+  }, [veDeudas]);
 
   useEffect(() => {
     void cargarTablero();
@@ -119,6 +130,13 @@ export function Principal({ sesion, onSalir }: Props) {
     },
     [cargarTablero],
   );
+
+  /** Cobrar una deuda no cierra el ingreso que esté a medio llenar. */
+  const deudaCobrada = (mensaje: string) => {
+    setExito(mensaje);
+    setCobros((n) => n + 1);
+    void cargarTablero();
+  };
 
   /**
    * Con la caja abierta no se puede cerrar sesión: se lleva al cajero a cerrarla. Se consulta al servidor en el
@@ -178,6 +196,9 @@ export function Principal({ sesion, onSalir }: Props) {
                 }}
               >
                 {p.etiqueta}
+                {p.id === "deudas" && deudas.length > 0
+                  ? ` (${deudas.length})`
+                  : ""}
               </Button>
             ))}
           </nav>
@@ -235,6 +256,20 @@ export function Principal({ sesion, onSalir }: Props) {
             }}
           />
         )}
+        {turno.tipo === "abierto" && pestana === "deudas" && (
+          <section className="flex max-w-2xl flex-col gap-3">
+            <h2 className="text-lg font-semibold">Deudas pendientes</h2>
+            {deudas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nadie debe nada.</p>
+            ) : (
+              <ListaDeudas
+                deudas={deudas}
+                metodos={metodos}
+                onCobrada={deudaCobrada}
+              />
+            )}
+          </section>
+        )}
         {turno.tipo === "abierto" && pestana === "tienda" && (
           <Tienda
             sesion={sesion}
@@ -277,6 +312,7 @@ export function Principal({ sesion, onSalir }: Props) {
               <div className="min-w-0 flex-1">
                 <Tablero
                   tablero={tablero}
+                  deudas={deudas}
                   seleccionada={seleccionada}
                   onSeleccionar={(id) => {
                     setExito(null);
@@ -294,6 +330,8 @@ export function Principal({ sesion, onSalir }: Props) {
                       sesion={sesion}
                       metodos={metodos}
                       onRegistrado={terminar}
+                      deudas={deudas}
+                      onDeudaCobrada={deudaCobrada}
                       onCancelar={() => {
                         setSeleccionada(null);
                         setCarritoIngreso(new Map());
@@ -310,6 +348,11 @@ export function Principal({ sesion, onSalir }: Props) {
                       key={elegida.alquiler.alquiler.id}
                       habitacion={elegida.habitacion}
                       ocupacion={elegida.alquiler}
+                      deuda={
+                        deudas.find(
+                          (d) => d.alquilerId === elegida.alquiler?.alquiler.id,
+                        ) ?? null
+                      }
                       sesion={sesion}
                       metodos={metodos}
                       onTerminado={terminar}

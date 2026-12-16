@@ -3,6 +3,7 @@ import type {
   AjusteEntrada,
   Cliente,
   CotizacionIngresoRespuesta,
+  Deuda,
   Habitacion,
   MetodoPago,
   PagoEntrada,
@@ -26,6 +27,7 @@ import {
   SelectorCliente,
   type BorradorCliente,
 } from "../componentes/SelectorCliente";
+import { ListaDeudas } from "../componentes/Deudas";
 import { BotonCobrar } from "../componentes/BotonCobrar";
 import {
   ProductosIngreso,
@@ -46,6 +48,9 @@ interface Props {
   sesion: Sesion;
   metodos: readonly MetodoPago[];
   onRegistrado: (mensaje: string) => void;
+  /** Deudas pendientes (decisión 44 de contracts): se avisa si el cliente elegido debe algo. */
+  deudas: readonly Deuda[];
+  onDeudaCobrada: (mensaje: string) => void;
   onCancelar: () => void;
   /** Productos elegidos para este ingreso: viven en Principal para que la Tienda pueda agregar mientras está abierto. */
   carrito: CarritoProductos;
@@ -66,6 +71,8 @@ export function Ingreso({
   sesion,
   metodos,
   onRegistrado,
+  deudas,
+  onDeudaCobrada,
   onCancelar,
   carrito,
   onCarrito,
@@ -117,18 +124,50 @@ export function Ingreso({
   const totalProductos = productos.cotizacion?.total ?? 0;
   const total = totalHabitacion + totalProductos;
 
+  const deudasDelCliente =
+    cliente === null ? [] : deudas.filter((d) => d.cliente.id === cliente.id);
+  /** "Paga después" (decisión 44 de contracts), a la espera de confirmar. */
+  const [dejandoPendiente, setDejandoPendiente] = useState(false);
+
+  const registrarCliente = async () => {
+    if (clientePendiente === null) return cliente?.id ?? null;
+    // Un cliente nuevo no tiene precio especial ni veto: la cotización a precio de lista sigue valiendo.
+    const creado = await servidor.crearCliente(clientePendiente);
+    setCliente(creado);
+    return creado.id;
+  };
+
+  const dejarPendiente = async () => {
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await servidor.registrarIngresoSinCobrar(
+        {
+          habitacionId: habitacion.id,
+          clienteId: await registrarCliente(),
+          horasAdicionalesAlIngreso: horas,
+          ajuste,
+        },
+        clave,
+      );
+      renovarClave();
+      onRegistrado(
+        `Ingreso registrado: habitación ${habitacion.numero}, sale a las ${hora(r.alquiler.salidaProgramadaEn)}. Debe ${soles(r.deuda.monto)}.`,
+      );
+    } catch (e) {
+      setError(mensajeDe(e));
+    } finally {
+      setEnviando(false);
+      setDejandoPendiente(false);
+    }
+  };
+
   const confirmar = async () => {
     if (pago === null || cotizacion === null) return;
     setEnviando(true);
     setError(null);
     try {
-      let clienteId = cliente?.id ?? null;
-      if (clientePendiente !== null) {
-        // Un cliente nuevo no tiene precio especial ni veto: la cotización a precio de lista sigue valiendo.
-        const creado = await servidor.crearCliente(clientePendiente);
-        setCliente(creado);
-        clienteId = creado.id;
-      }
+      const clienteId = await registrarCliente();
       const r = await servidor.registrarIngreso(
         {
           habitacionId: habitacion.id,
@@ -191,6 +230,19 @@ export function Ingreso({
           onCambio={setCliente}
           onBorrador={setBorrador}
         />
+        {deudasDelCliente.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-md border border-red-700 bg-red-50 p-3 text-sm">
+            <p className="font-semibold text-red-900">
+              Este cliente debe{" "}
+              {soles(deudasDelCliente.reduce((s, d) => s + d.monto, 0))}
+            </p>
+            <ListaDeudas
+              deudas={deudasDelCliente}
+              metodos={metodos}
+              onCobrada={onDeudaCobrada}
+            />
+          </div>
+        )}
         {vetado && (
           <Campo
             etiqueta="Código de autorización"
@@ -311,7 +363,7 @@ export function Ingreso({
           </p>
         )}
       </CardContent>
-      <CardFooter className="flex gap-2">
+      <CardFooter className="flex flex-wrap gap-2">
         <BotonCobrar
           total={total}
           pago={pago}
@@ -328,6 +380,62 @@ export function Ingreso({
         <Button variant="outline" onClick={onCancelar}>
           Cancelar
         </Button>
+        {dejandoPendiente ? (
+          <div className="flex w-full flex-col gap-3 rounded-md border-2 border-red-700 p-3 text-sm">
+            <p>
+              Entra sin pagar. Queda una deuda de{" "}
+              <span className="font-semibold">{soles(totalHabitacion)}</span> a
+              nombre de{" "}
+              {cliente?.nombre ??
+                clientePendiente?.nombre ??
+                `DNI ${cliente?.documento ?? clientePendiente?.documento ?? ""}`}
+              .
+            </p>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                disabled={
+                  enviando ||
+                  cotizacion === null ||
+                  sinCliente ||
+                  vetado ||
+                  carrito.size > 0
+                }
+                onClick={() => void dejarPendiente()}
+              >
+                {enviando ? "Registrando…" : "Confirmar ingreso sin pagar"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={enviando}
+                onClick={() => setDejandoPendiente(false)}
+              >
+                Volver
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button
+            className="w-full"
+            variant="secondary"
+            disabled={
+              enviando ||
+              cotizacion === null ||
+              sinCliente ||
+              vetado ||
+              carrito.size > 0
+            }
+            onClick={() => setDejandoPendiente(true)}
+          >
+            Paga después
+          </Button>
+        )}
+        {carrito.size > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Los productos se pagan al momento. Para usar "Paga después",
+            quítelos y véndalos en la Tienda.
+          </p>
+        )}
       </CardFooter>
     </Card>
   );

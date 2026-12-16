@@ -27,6 +27,7 @@ import {
   cotizarHoraAdicional,
   cotizarIngreso,
   iniciarAlquiler,
+  motivoSalidaConDeuda,
   registrarHoraAdicional,
   registrarSalida,
   registrarSalidaSinPago,
@@ -58,7 +59,7 @@ import { turnoAbiertoDe } from "./turnos.js";
 // Orquesta @apurimeno/domain con la base de datos: lee, llama a la regla pura y persiste el resultado
 // en una sola transacción. Ninguna regla de negocio se recalcula aquí.
 
-async function leerHabitacion(tx: Transaccion, id: string) {
+export async function leerHabitacion(tx: Transaccion, id: string) {
   const fila = await tx.habitacion.findUnique({ where: { id } });
   if (fila === null) throw noEncontrado("La habitación");
   return aHabitacion(fila);
@@ -70,7 +71,7 @@ async function leerAlquiler(tx: Transaccion, id: string) {
   return aAlquiler(fila);
 }
 
-async function preciosEspecialesDe(tx: Transaccion, clienteId: string | null) {
+export async function preciosEspecialesDe(tx: Transaccion, clienteId: string | null) {
   if (clienteId === null) return [];
   if ((await tx.cliente.findUnique({ where: { id: clienteId } })) === null) throw noEncontrado("El cliente");
   const filas = await tx.precioEspecialCliente.findMany({ where: { clienteId } });
@@ -81,7 +82,7 @@ async function preciosEspecialesDe(tx: Transaccion, clienteId: string | null) {
  * Ajuste puntual de habitación u hora adicional: exige `rentals.manual_adjustment` (decisión 9 de contracts).
  * Las horas tienen precio libre y motivo opcional; la habitación no baja (decisión 39).
  */
-function conAjuste(
+export function conAjuste(
   cotizacion: Cotizacion,
   ajuste: AjusteEntrada | null,
   usuario: UsuarioAutenticado,
@@ -92,7 +93,7 @@ function conAjuste(
   return aplicarAjustePuntual(cotizacion, ajuste.montoAjustado, ajuste.motivo, regla);
 }
 
-async function leerTicket(tx: Transaccion, id: string) {
+export async function leerTicket(tx: Transaccion, id: string) {
   const fila = await tx.ticket.findUniqueOrThrow({ where: { id }, include: INCLUIR_TICKET });
   return aTicket(fila);
 }
@@ -406,6 +407,7 @@ async function cerrarAlquiler(
   ctx: ContextoServicio,
   alquilerId: string,
   motivoSinPago: string | null,
+  motivoDeuda: string | null,
 ): Promise<SalidaRespuesta> {
   return ctx.prisma.$transaction(async (tx) => {
     const alquiler = await leerAlquiler(tx, alquilerId);
@@ -415,6 +417,11 @@ async function cerrarAlquiler(
       motivoSinPago === null
         ? registrarSalida(alquiler, habitacion, datos)
         : registrarSalidaSinPago(alquiler, habitacion, { ...datos, motivo: motivoSinPago });
+
+    // Decisión 44: si nadie pagó la habitación, la salida lleva motivo y la deuda queda pendiente.
+    const deuda = await tx.deudaAlquiler.findFirst({ where: { alquilerId, estado: "PENDIENTE" }, select: { id: true, monto: true } });
+    const motivoSalida = motivoSalidaConDeuda(deuda?.monto ?? null, motivoDeuda);
+    if (deuda !== null) await tx.deudaAlquiler.update({ where: { id: deuda.id }, data: { motivoSalida } });
 
     const cerrado = await tx.alquiler.updateMany({
       where: { id: alquilerId, estado: "ABIERTO" },
@@ -439,8 +446,8 @@ async function cerrarAlquiler(
         tipoEntidad: "ALQUILER",
         entidadId: alquilerId,
         valorPrevio: alquiler,
-        valorNuevo: r.alquiler,
-        motivo: r.alquiler.motivoSalidaSinPago,
+        valorNuevo: deuda === null ? r.alquiler : { ...r.alquiler, deudaPendiente: deuda },
+        motivo: r.alquiler.motivoSalidaSinPago ?? motivoSalida,
       },
       ctx.ahora,
     );
@@ -448,10 +455,11 @@ async function cerrarAlquiler(
   });
 }
 
-export function registrarSalidaServicio(ctx: ContextoServicio, alquilerId: string) {
-  return cerrarAlquiler(ctx, alquilerId, null);
+export function registrarSalidaServicio(ctx: ContextoServicio, alquilerId: string, motivoDeuda: string | null) {
+  return cerrarAlquiler(ctx, alquilerId, null, motivoDeuda);
 }
 
 export function registrarSalidaSinPagoServicio(ctx: ContextoServicio, alquilerId: string, motivo: string) {
-  return cerrarAlquiler(ctx, alquilerId, motivo);
+  // En sobretiempo, el mismo motivo explica la hora y la habitación sin pagar.
+  return cerrarAlquiler(ctx, alquilerId, motivo, motivo);
 }

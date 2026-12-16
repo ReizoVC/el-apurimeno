@@ -38,6 +38,12 @@ import {
   ReporteClientesYTiendaSchema,
   ReposicionEntradaSchema,
   ReposicionRespuestaSchema,
+  AnularDeudaEntradaSchema,
+  CobrarDeudaEntradaSchema,
+  DeudaSchema,
+  RegistrarIngresoSinCobrarEntradaSchema,
+  RegistrarIngresoSinCobrarRespuestaSchema,
+  SalidaEntradaSchema,
   SalidaRespuestaSchema,
   SalidaSinPagoEntradaSchema,
   SalidaStockEntradaSchema,
@@ -92,6 +98,7 @@ import {
   registrarMovimientoCajaServicio,
   turnoActualServicio,
 } from "./servicios/turnos.js";
+import { anularDeudaServicio, cobrarDeudaServicio, listarDeudas, registrarIngresoSinCobrarServicio } from "./servicios/deudas.js";
 import { clienteDeAlquilerServicio, detalleAlquilerServicio, historialAlquileresServicio } from "./servicios/historial-alquileres.js";
 import { tableroServicio } from "./servicios/tablero.js";
 import { buscarTickets } from "./servicios/tickets.js";
@@ -175,6 +182,32 @@ export function registrarRutas(
     return RegistrarIngresoRespuestaSchema.parse(responderCobro(reply, r));
   });
 
+  // --- Deudas (decisión 44) ---
+
+  app.post(RUTAS.registrarIngresoSinCobrar, { config: { operacion: "REGISTRAR_INGRESO_SIN_COBRAR" } }, async (request, reply) => {
+    const clave = claveIdempotencia(request);
+    const entrada = validar(RegistrarIngresoSinCobrarEntradaSchema, request.body);
+    const r = await registrarIngresoSinCobrarServicio(ctx(request), entrada, clave);
+    return RegistrarIngresoSinCobrarRespuestaSchema.parse(responderCobro(reply, r));
+  });
+
+  app.get(RUTAS.deudas, { config: { operacion: "CONSULTAR_DEUDAS" } }, async (request) =>
+    DeudaSchema.array().parse(await listarDeudas(ctx(request))),
+  );
+
+  app.post(RUTAS.cobrarDeuda, { config: { operacion: "COBRAR_DEUDA" } }, async (request: ConId, reply) => {
+    const clave = claveIdempotencia(request);
+    const entrada = validar(CobrarDeudaEntradaSchema, request.body);
+    const r = await cobrarDeudaServicio(ctx(request), request.params.id, entrada, clave);
+    if (!r.repetido) imprimir(r.resultado.id);
+    return TicketSchema.parse(responderCobro(reply, r));
+  });
+
+  app.post(RUTAS.anularDeuda, { config: { operacion: "ANULAR_DEUDA" } }, async (request: ConId, reply) => {
+    await anularDeudaServicio(ctx(request), request.params.id, validar(AnularDeudaEntradaSchema, request.body).motivo);
+    return reply.status(204).send();
+  });
+
   app.get(RUTAS.cotizarHoraAdicional, { config: { operacion: "COBRAR_HORA_ADICIONAL" } }, async (request: ConId) =>
     CotizacionHoraAdicionalRespuestaSchema.parse(
       await cotizarHoraAdicionalServicio(
@@ -194,7 +227,13 @@ export function registrarRutas(
   });
 
   app.post(RUTAS.registrarSalida, { config: { operacion: "REGISTRAR_SALIDA" } }, async (request: ConId) =>
-    SalidaRespuestaSchema.parse(await registrarSalidaServicio(ctx(request), request.params.id)),
+    SalidaRespuestaSchema.parse(
+      await registrarSalidaServicio(
+        ctx(request),
+        request.params.id,
+        validar(SalidaEntradaSchema, request.body ?? {}).motivoDeuda ?? null,
+      ),
+    ),
   );
 
   app.get(RUTAS.historialAlquileres, { config: { operacion: "CONSULTAR_HISTORIAL_ALQUILERES" } }, async (request) =>

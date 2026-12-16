@@ -57,6 +57,10 @@ export const AccionAuditoriaSchema = z.enum([
   "CLIENTE_VETO_RETIRADO",
   "INGRESO_CLIENTE_VETADO_AUTORIZADO",
   "CLIENTE_ELIMINADO",
+  /** Decisión 44: habitación entregada sin cobrar, su cobro posterior y su anulación. */
+  "DEUDA_REGISTRADA",
+  "DEUDA_COBRADA",
+  "DEUDA_ANULADA",
 ]);
 export type AccionAuditoria = z.infer<typeof AccionAuditoriaSchema>;
 export const AccionAuditoria = AccionAuditoriaSchema.enum;
@@ -73,6 +77,7 @@ export const ACCIONES_CON_MOTIVO: readonly AccionAuditoria[] = [
   "CLIENTE_VETADO",
   "CLIENTE_VETO_RETIRADO",
   "CLIENTE_ELIMINADO",
+  "DEUDA_ANULADA",
 ];
 
 export const TipoEntidadAuditadaSchema = z.enum([

@@ -52,6 +52,12 @@ export const RUTAS = {
   registrarHoraAdicional: "/alquileres/:id/horas-adicionales",
   registrarSalida: "/alquileres/:id/salida",
   registrarSalidaSinPago: "/alquileres/:id/salida-sin-pago",
+  /** Ingreso que se cobra después (decisión 44): ocupa la habitación y deja una deuda en vez de un ticket. */
+  registrarIngresoSinCobrar: "/alquileres/sin-cobrar",
+  /** Deudas pendientes (decisión 44): de habitaciones ocupadas y de clientes que ya salieron. */
+  deudas: "/deudas",
+  cobrarDeuda: "/deudas/:id/cobro",
+  anularDeuda: "/deudas/:id/anulacion",
   /** Historial de alquileres con su cliente (decisión 32): solo con `client_pricing.manage`, nunca el cajero. */
   historialAlquileres: "/alquileres/historial",
   /** Quién ocupa la habitación, solo mientras el alquiler está abierto (decisión 32). */
@@ -295,6 +301,45 @@ export const RegistrarIngresoRespuestaSchema = z
   .strict();
 export type RegistrarIngresoRespuesta = z.infer<typeof RegistrarIngresoRespuestaSchema>;
 
+/**
+ * Ingreso que se cobra después (decisión 44), p. ej. cuando paga la pareja que llega luego. Los productos se venden
+ * aparte, porque esos se pagan en el momento; un cliente vetado no puede usarlo.
+ */
+export const RegistrarIngresoSinCobrarEntradaSchema = CotizarIngresoEntradaSchema.extend({
+  ajuste: AjusteEntradaSchema.nullable(),
+}).strict();
+export type RegistrarIngresoSinCobrarEntrada = z.infer<typeof RegistrarIngresoSinCobrarEntradaSchema>;
+
+/** Lo que se debe por una habitación entregada sin cobrar (decisión 44). Solo se listan las pendientes. */
+export const DeudaSchema = z
+  .object({
+    id: IdSchema,
+    alquilerId: IdSchema,
+    habitacionNumero: TextoRequeridoSchema,
+    cliente: ClienteSchema,
+    monto: CentimosSchema,
+    registradaEn: FechaISOSchema,
+    /** Quién dejó entrar sin cobrar. */
+    registradaPorNombre: TextoRequeridoSchema,
+    /** false: el cliente ya salió sin pagar. */
+    alquilerAbierto: z.boolean(),
+    motivoSalida: TextoRequeridoSchema.nullable(),
+  })
+  .strict();
+export type Deuda = z.infer<typeof DeudaSchema>;
+
+export const RegistrarIngresoSinCobrarRespuestaSchema = z
+  .object({ alquiler: AlquilerSchema, habitacion: HabitacionSchema, deuda: DeudaSchema })
+  .strict();
+export type RegistrarIngresoSinCobrarRespuesta = z.infer<typeof RegistrarIngresoSinCobrarRespuestaSchema>;
+
+/** Cobro de una deuda, siempre completa. El ticket sale en el turno de quien cobra. */
+export const CobrarDeudaEntradaSchema = z.object({ pagos: z.array(PagoEntradaSchema).min(1) }).strict();
+export type CobrarDeudaEntrada = z.infer<typeof CobrarDeudaEntradaSchema>;
+
+export const AnularDeudaEntradaSchema = z.object({ motivo: z.string() }).strict();
+export type AnularDeudaEntrada = z.infer<typeof AnularDeudaEntradaSchema>;
+
 /** Cotización de la hora adicional: el tipo lo decide el sistema (RF-08). */
 export const CotizacionHoraAdicionalRespuestaSchema = z
   .object({
@@ -410,6 +455,10 @@ export const DetalleAlquilerSchema = z
   })
   .strict();
 export type DetalleAlquiler = z.infer<typeof DetalleAlquilerSchema>;
+
+/** `motivoDeuda` (decisión 44): obligatorio si la habitación sigue sin pagar. */
+export const SalidaEntradaSchema = z.object({ motivoDeuda: z.string().nullable().optional() }).strict();
+export type SalidaEntrada = z.infer<typeof SalidaEntradaSchema>;
 
 export const SalidaSinPagoEntradaSchema = z.object({ motivo: z.string() }).strict();
 export type SalidaSinPagoEntrada = z.infer<typeof SalidaSinPagoEntradaSchema>;

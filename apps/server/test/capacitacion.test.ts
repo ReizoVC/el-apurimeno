@@ -153,11 +153,19 @@ describe("Base de capacitación: cuentas, ejemplos y reinicio", () => {
       { items: [{ productoId: "cap-prod-gaseosa", cantidadMilesimas: 2000 }], esHuesped: false, habitacionReferenciaId: null, ajuste: null, pagos: [efectivo(700)] },
       "clave-capacitacion-2",
     );
+    const aDeuda = await e.llamar(
+      "POST",
+      RUTAS.registrarIngresoSinCobrar,
+      cajero,
+      { habitacionId: "hab-206", clienteId: ID_CLIENTE, horasAdicionalesAlIngreso: 0, ajuste: null },
+      "clave-capacitacion-deuda",
+    );
+    expect(aDeuda.statusCode).toBe(201);
     await e.prisma.habitacion.update({ where: { id: "hab-101" }, data: { precioBase: 9900 } });
     expect(await e.prisma.ticket.count()).toBe(2);
 
     const { borrados } = await reiniciarCapacitacion(e.prisma);
-    expect(borrados).toMatchObject({ Ticket: 2, Alquiler: 1, Turno: 1 });
+    expect(borrados).toMatchObject({ Ticket: 2, Alquiler: 2, DeudaAlquiler: 1, Turno: 1 });
     for (const tabla of ["alquiler", "ticket", "pago", "turno", "movimientoCaja", "movimientoInventario", "registroAuditoria", "trabajoImpresion"] as const) {
       expect(await (e.prisma[tabla] as { count: () => Promise<number> }).count()).toBe(0);
     }

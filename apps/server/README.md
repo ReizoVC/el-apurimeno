@@ -199,6 +199,10 @@ requieren `Authorization: Bearer <token>`, salvo `/auth/login` y `/health`.
 | `GET /alquileres/:id/hora-adicional/cotizacion` | `COBRAR_HORA_ADICIONAL` | — |
 | `POST /alquileres/:id/horas-adicionales` | `COBRAR_HORA_ADICIONAL` | Sí |
 | `POST /alquileres/:id/salida` | `REGISTRAR_SALIDA` | — |
+| `POST /alquileres/sin-cobrar` (decisión 44) | `REGISTRAR_INGRESO_SIN_COBRAR` | Sí |
+| `GET /deudas` | `CONSULTAR_DEUDAS` | — |
+| `POST /deudas/:id/cobro` | `COBRAR_DEUDA` | Sí |
+| `POST /deudas/:id/anulacion` | `ANULAR_DEUDA` | — |
 | `POST /alquileres/:id/salida-sin-pago` | `REGISTRAR_SALIDA_SIN_PAGO` | — |
 | `GET /categorias-producto` | `VENDER` o `GESTIONAR_PRODUCTOS` | — |
 | `POST /categorias-producto` | `GESTIONAR_PRODUCTOS` | — |

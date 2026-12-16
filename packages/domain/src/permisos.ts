@@ -37,6 +37,14 @@ export const PERMISO_POR_OPERACION = {
   BUSCAR_CLIENTE: "rentals.checkin",
   /** El cajero registra al cliente nuevo al tomar sus datos en el ingreso (CU-04 paso 3); el Administrador, en CU-08. */
   REGISTRAR_CLIENTE: "rentals.checkin",
+  /**
+   * Deudas (decisión 44): cualquier cajero que registra ingresos puede dejar entrar sin cobrar, ver quién debe y
+   * cobrarlo. Darla por perdida es como anular un cobro.
+   */
+  REGISTRAR_INGRESO_SIN_COBRAR: "rentals.checkin",
+  CONSULTAR_DEUDAS: "rentals.checkin",
+  COBRAR_DEUDA: "rentals.checkin",
+  ANULAR_DEUDA: "tickets.void",
   COBRAR_HORA_ADICIONAL: "rentals.extra_hour",
   REGISTRAR_SALIDA: "rentals.checkout",
   REGISTRAR_SALIDA_SIN_PAGO: "rentals.checkout",

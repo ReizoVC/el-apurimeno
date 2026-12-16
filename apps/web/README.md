@@ -47,6 +47,7 @@ Mismo patrón que `apps/native` y `apps/cleaning`:
 | Respaldos | `settings.manage` | Última copia local (cada 15 min) y externa (diaria, cifrada), el error si lo hay y "Copiar ahora". |
 | Auditoría | `audit.view` | Registros filtrables y paginados, con valor previo y nuevo. |
 | Turnos abiertos | `shifts.force_close` | Turnos sin cerrar y cierre forzado. |
+| Deudas | `tickets.void` | Habitaciones que entraron sin pagar y siguen debiendo; anular con motivo las que ya no se van a cobrar (decisión 44). |
 | Códigos de autorización | `tickets.void` | Generar un código de un solo uso para que un cajero anule un cobro (RF-65) o reintente un cierre de turno tras 3 rechazos (decisión 25). |
 | Reimpresión | `tickets.reprint` | Buscar un ticket y encolar su copia. |
 
